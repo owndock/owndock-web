@@ -1,0 +1,392 @@
+name: Release Web
+
+on:
+  push:
+    tags:
+      - "v[0-9]*.[0-9]*.[0-9]*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing immutable Web release tag to build
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-release-${{ inputs.release_tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.repository == 'owndock/owndock-web'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      commit: ${{ steps.release.outputs.commit }}
+      build_time: ${{ steps.release.outputs.build_time }}
+      identity: ${{ steps.release.outputs.identity }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.release_tag || github.ref_name }}
+      - name: Validate immutable release tag and backend production status
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=${RELEASE_TAG}
+          if [[ "$GITHUB_REF" != "refs/tags/$tag" ]]; then
+            echo "Dispatch from the exact release tag so the signing identity matches the installer." >&2
+            exit 2
+          fi
+          version=${tag#v}
+          if [[ "v${version}" != "${tag}" ]] || \
+             [[ ! "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+            echo "release tags must use vMAJOR.MINOR.PATCH SemVer" >&2
+            exit 2
+          fi
+          commit=$(git rev-parse HEAD)
+          if [[ "$(git rev-parse "${tag}^{commit}")" != "${commit}" ]]; then
+            echo "release tag does not resolve to the checked out commit" >&2
+            exit 2
+          fi
+          if [[ -n "$(git status --porcelain --untracked-files=normal)" ]]; then
+            echo "release checkout is not clean" >&2
+            exit 2
+          fi
+          if gh release view "${tag}" >/dev/null 2>&1; then
+            echo "release ${tag} already exists; refusing to rebuild it" >&2
+            exit 2
+          fi
+          release_core=${version%%+*}
+          if [[ "${release_core}" != *-* ]]; then
+            backend=$(gh release view "${tag}" --repo owndock/owndock \
+              --json isDraft,isPrerelease,assets)
+            jq -e '
+              (.isDraft == false) and (.isPrerelease == false) and
+              ([.assets[].name] | contains([
+                "PRODUCTION_EVIDENCE.json",
+                "PRODUCTION_EVIDENCE.sigstore.json",
+                "PRODUCTION_EVIDENCE_VERIFICATION.json",
+                "PRODUCTION_EVIDENCE_VERIFICATION.sigstore.json"
+              ]))
+            ' <<<"${backend}" >/dev/null || {
+              echo "stable Web releases require the same stable backend tag with signed production evidence" >&2
+              exit 2
+            }
+          fi
+          build_time=$(date -u -d "$(git show -s --format=%cI HEAD)" '+%Y-%m-%dT%H:%M:%SZ')
+          {
+            printf 'version=%s\n' "${version}"
+            printf 'commit=%s\n' "${commit}"
+            printf 'build_time=%s\n' "${build_time}"
+            printf 'identity=https://github.com/%s\n' "${WORKFLOW_REF}"
+          } >> "${GITHUB_OUTPUT}"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run security:audit
+      - run: npm run contract:check
+      - name: Build release assets
+        env:
+          OWNDOCK_WEB_RELEASE: "1"
+          OWNDOCK_WEB_VERSION: ${{ steps.release.outputs.version }}
+          OWNDOCK_WEB_COMMIT: ${{ steps.release.outputs.commit }}
+          OWNDOCK_WEB_BUILD_TIME: ${{ steps.release.outputs.build_time }}
+        run: npm run build
+      - name: Start and verify the exact release container
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          COMMIT: ${{ steps.release.outputs.commit }}
+          BUILD_TIME: ${{ steps.release.outputs.build_time }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build \
+            --build-arg VERSION="${VERSION}" \
+            --build-arg COMMIT="${COMMIT}" \
+            --build-arg BUILD_TIME="${BUILD_TIME}" \
+            --tag owndock-web:release-candidate .
+          npm run test:container -- \
+            owndock-web:release-candidate "${VERSION}" "${COMMIT}"
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run test:e2e:hermetic
+      - run: npm run test:e2e:visual
+      - name: Preserve verified static assets
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: web-assets-${{ steps.release.outputs.commit }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  container:
+    if: github.repository == 'owndock/owndock-web'
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref_name }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@b45d80f862d83dbcd57f89517bcf500b2ab88fb2 # v4.0.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@96fe6ef7f33517b61c61be40b68a1882f3264fb8 # v4.2.0
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+      - name: Build and push immutable multi-architecture Web image
+        id: build
+        uses: docker/build-push-action@d08e5c354a6adb9ed34480a06d141179aa583294 # v7.0.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          outputs: type=image,name=ghcr.io/owndock/owndock-web,push-by-digest=true,name-canonical=true,push=true
+          build-args: |
+            VERSION=${{ needs.validate.outputs.version }}
+            COMMIT=${{ needs.validate.outputs.commit }}
+            BUILD_TIME=${{ needs.validate.outputs.build_time }}
+          provenance: mode=max
+          sbom: true
+      - name: Sign immutable Web image digest
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        with:
+          cosign-release: v3.0.6
+      - name: Verify image identity and preserve digest
+        env:
+          CERTIFICATE_IDENTITY: ${{ needs.validate.outputs.identity }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${DIGEST}"
+          image=ghcr.io/owndock/owndock-web
+          cosign sign --yes "${image}@${DIGEST}"
+          cosign verify "${image}@${DIGEST}" \
+            --certificate-identity "${CERTIFICATE_IDENTITY}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+          install -d -m 0700 web-digest
+          node tools/release-artifacts.mjs image \
+            --image "${image}" \
+            --digest "${DIGEST}" \
+            --output web-digest/WEB_IMAGE.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: web-image-${{ needs.validate.outputs.commit }}
+          path: web-digest/WEB_IMAGE.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    if: github.repository == 'owndock/owndock-web'
+    needs: [validate, container]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref_name }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: web-assets-${{ needs.validate.outputs.commit }}
+          path: dist
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: web-image-${{ needs.validate.outputs.commit }}
+          path: release
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@b45d80f862d83dbcd57f89517bcf500b2ab88fb2 # v4.0.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c # v4.2.0
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+        with:
+          cosign-release: v3.0.6
+      - name: Verify the matching backend production release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+          VERSION: ${{ needs.validate.outputs.version }}
+          EVIDENCE_CERTIFICATE_IDENTITY: ${{ vars.OWNDOCK_PRODUCTION_EVIDENCE_CERTIFICATE_IDENTITY }}
+          EVIDENCE_CERTIFICATE_OIDC_ISSUER: ${{ vars.OWNDOCK_PRODUCTION_EVIDENCE_CERTIFICATE_OIDC_ISSUER }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          release_core=${VERSION%%+*}
+          if [[ "${release_core}" == *-* ]]; then
+            echo "pre-release version: matching backend production evidence is not required"
+            exit 0
+          fi
+          test -n "${EVIDENCE_CERTIFICATE_IDENTITY}"
+          test -n "${EVIDENCE_CERTIFICATE_OIDC_ISSUER}"
+
+          assets=$(gh release view "${RELEASE_TAG}" --repo owndock/owndock \
+            --json tagName,isDraft,isPrerelease,assets)
+          jq -e --arg tag "${RELEASE_TAG}" '
+            .tagName == $tag and .isDraft == false and .isPrerelease == false
+          ' <<<"${assets}" >/dev/null
+          for name in \
+            COMMUNITY_SHA256SUMS COMMUNITY_SHA256SUMS.sigstore.json \
+            CONTAINER_IMAGES.txt PRODUCTION_EVIDENCE.json \
+            PRODUCTION_EVIDENCE.sigstore.json PRODUCTION_EVIDENCE_VERIFICATION.json \
+            PRODUCTION_EVIDENCE_VERIFICATION.sigstore.json; do
+            jq -e --arg name "${name}" '
+              [.assets[] | select(.name == $name)] |
+              length == 1 and .[0].size > 0 and .[0].size <= 4194304
+            ' <<<"${assets}" >/dev/null
+          done
+          jq -e '
+            [.assets[] | select(.name == "verify-production-evidence")] |
+            length == 1 and .[0].size > 0 and .[0].size <= 33554432
+          ' <<<"${assets}" >/dev/null
+
+          install -d -m 0700 backend-release
+          for name in \
+            COMMUNITY_SHA256SUMS COMMUNITY_SHA256SUMS.sigstore.json \
+            CONTAINER_IMAGES.txt verify-production-evidence \
+            PRODUCTION_EVIDENCE.json PRODUCTION_EVIDENCE.sigstore.json \
+            PRODUCTION_EVIDENCE_VERIFICATION.json \
+            PRODUCTION_EVIDENCE_VERIFICATION.sigstore.json; do
+            gh release download "${RELEASE_TAG}" --repo owndock/owndock \
+              --dir backend-release --pattern "${name}"
+          done
+
+          backend_release_identity="https://github.com/owndock/owndock/.github/workflows/release.yml@refs/tags/${RELEASE_TAG}"
+          cosign verify-blob backend-release/COMMUNITY_SHA256SUMS \
+            --bundle backend-release/COMMUNITY_SHA256SUMS.sigstore.json \
+            --certificate-identity "${backend_release_identity}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --offline
+          checksum_subset=$(awk '
+            $2 == "CONTAINER_IMAGES.txt" || $2 == "verify-production-evidence" { print }
+          ' backend-release/COMMUNITY_SHA256SUMS)
+          test "$(printf '%s\n' "${checksum_subset}" | grep -c .)" = 2
+          test "$(awk '$2 == "CONTAINER_IMAGES.txt" { count++ } END { print count + 0 }' \
+            backend-release/COMMUNITY_SHA256SUMS)" = 1
+          test "$(awk '$2 == "verify-production-evidence" { count++ } END { print count + 0 }' \
+            backend-release/COMMUNITY_SHA256SUMS)" = 1
+          printf '%s\n' "${checksum_subset}" | \
+            (cd backend-release && sha256sum --check --strict)
+
+          cosign verify-blob backend-release/PRODUCTION_EVIDENCE.json \
+            --bundle backend-release/PRODUCTION_EVIDENCE.sigstore.json \
+            --certificate-identity "${EVIDENCE_CERTIFICATE_IDENTITY}" \
+            --certificate-oidc-issuer "${EVIDENCE_CERTIFICATE_OIDC_ISSUER}" \
+            --offline
+          cosign verify-blob backend-release/PRODUCTION_EVIDENCE_VERIFICATION.json \
+            --bundle backend-release/PRODUCTION_EVIDENCE_VERIFICATION.sigstore.json \
+            --certificate-identity "${EVIDENCE_CERTIFICATE_IDENTITY}" \
+            --certificate-oidc-issuer "${EVIDENCE_CERTIFICATE_OIDC_ISSUER}" \
+            --offline
+
+          backend_commit=$(gh api "repos/owndock/owndock/commits/${RELEASE_TAG}" --jq .sha)
+          [[ "${backend_commit}" =~ ^[0-9a-f]{40}$ ]]
+          server_image=$(grep -E '^ghcr\.io/owndock/owndock@sha256:[0-9a-f]{64}$' \
+            backend-release/CONTAINER_IMAGES.txt)
+          test "$(printf '%s\n' "${server_image}" | grep -c .)" = 1
+          chmod 0500 backend-release/verify-production-evidence
+          backend-release/verify-production-evidence \
+            -bundle backend-release/PRODUCTION_EVIDENCE.json \
+            -receipt backend-release/PRODUCTION_EVIDENCE_VERIFICATION.json \
+            -candidate-version "${VERSION}" \
+            -candidate-commit "${backend_commit}" \
+            -server-image "${server_image}"
+      - name: Promote digest and sign release manifests
+        env:
+          CERTIFICATE_IDENTITY: ${{ needs.validate.outputs.identity }}
+          VERSION: ${{ needs.validate.outputs.version }}
+          COMMIT: ${{ needs.validate.outputs.commit }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          reference=$(cat release/WEB_IMAGE.txt)
+          [[ "${reference}" =~ ^ghcr\.io/owndock/owndock-web@sha256:[0-9a-f]{64}$ ]]
+          digest=${reference#*@}
+          tag=ghcr.io/owndock/owndock-web:${VERSION}
+          existing=$(docker buildx imagetools inspect "${tag}" \
+            --format '{{json .Manifest}}' 2>/dev/null | jq -r '.digest // empty' || true)
+          if [[ -n "${existing}" && "${existing}" != "${digest}" ]]; then
+            echo "Web image ${tag} already points to ${existing}; refusing replacement" >&2
+            exit 2
+          fi
+          if [[ "${existing}" != "${digest}" ]]; then
+            docker buildx imagetools create --tag "${tag}" "${reference}"
+          fi
+          test "$(docker buildx imagetools inspect "${tag}" \
+            --format '{{json .Manifest}}' | jq -r '.digest // empty')" = "${digest}"
+          node tools/release-artifacts.mjs bundle \
+            --image-manifest release/WEB_IMAGE.txt \
+            --release-manifest dist/release.json \
+            --output-directory release \
+            --version "${VERSION}" \
+            --commit "${COMMIT}"
+          cosign sign-blob --yes --bundle release/WEB_IMAGE.sigstore.json \
+            release/WEB_IMAGE.txt
+          cosign sign-blob --yes --bundle release/SHA256SUMS.sigstore.json \
+            release/SHA256SUMS
+          cosign verify-blob release/WEB_IMAGE.txt \
+            --bundle release/WEB_IMAGE.sigstore.json \
+            --certificate-identity "${CERTIFICATE_IDENTITY}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --offline
+          cosign verify-blob release/SHA256SUMS \
+            --bundle release/SHA256SUMS.sigstore.json \
+            --certificate-identity "${CERTIFICATE_IDENTITY}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --offline
+      - name: Publish immutable Web release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+          VERSION: ${{ needs.validate.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          flags=()
+          release_core=${VERSION%%+*}
+          if [[ "${release_core}" == *-* ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "${RELEASE_TAG}" \
+            --verify-tag \
+            --title "OwnDock Web ${RELEASE_TAG}" \
+            --generate-notes \
+            "${flags[@]}" \
+            release/WEB_IMAGE.txt \
+            release/WEB_IMAGE.sigstore.json \
+            release/release.json \
+            release/SHA256SUMS \
+            release/SHA256SUMS.sigstore.json

@@ -1,0 +1,449 @@
+{
+  "rows": [
+    {
+      "label": "v1.0",
+      "commit": "7426314df3387e97abe5da89ed960ad9a6d3c683",
+      "build": "ab84f0a70537606bdaf6517b0de9d768",
+      "trigger": "webhook",
+      "config": 1,
+      "buildLogEntries": 15,
+      "pushLogged": true,
+      "digest": "registry.flow.test:5000/flow/portal@sha256:6f9191948e1aa0835fe53b004736481cf3b498020e8665bc3f073d3d42a579ee",
+      "deployment": "246d77003b6eccf7590d54657664f269",
+      "release": "9478d8f233786ba500b85f3479bd9b53",
+      "operation": "deploy",
+      "result": "failed",
+      "category": "runtime",
+      "updated": "2026-12-21T11:34:17.448Z",
+      "manifestVerified": true
+    },
+    {
+      "label": "v1.2",
+      "commit": "ca59a9279cd659c700ab0f2806ae22f7366c3a21",
+      "build": "cf06e1ccfefb7967fd4001fafed0bc15",
+      "trigger": "webhook",
+      "config": 1,
+      "buildLogEntries": 15,
+      "pushLogged": true,
+      "digest": "registry.flow.test:5000/flow/portal@sha256:a3542679dda7b8a613d0f047ba3a10f80d7a0e220fbc89acfb354ade3fbd839e",
+      "deployment": "4f6603b04a2a548a5f14fca906b9f310",
+      "release": "975e4ba96b7a8bdff947824756e943de",
+      "operation": "deploy",
+      "result": "succeeded",
+      "updated": "2026-12-21T11:37:24.504Z",
+      "manifestVerified": true
+    },
+    {
+      "label": "v1.3",
+      "commit": "c0089bc6f65d017e6834e449eee4250d63010a56",
+      "build": "dcf383d23edefb15eaa8a146ba18c4fe",
+      "trigger": "webhook",
+      "config": 1,
+      "buildLogEntries": 15,
+      "pushLogged": true,
+      "digest": "registry.flow.test:5000/flow/portal@sha256:0b72f3f7d580c2ace58c1bea89fb48b824fe640adb80f6d634dd0671eaed50dc",
+      "deployment": "8e1af9b6eb55a2eca2d855f0d5b6d148",
+      "release": "e5d031d7e005517edb15d1a3f5201f37",
+      "operation": "deploy",
+      "result": "succeeded",
+      "updated": "2026-12-21T11:41:17.315Z",
+      "manifestVerified": true
+    },
+    {
+      "label": "v2",
+      "commit": "ed00790129f8a4654e63d56c0eaea968e4dabdd3",
+      "build": "e7352435cb1c788da32ac1224c97032d",
+      "trigger": "webhook",
+      "config": 1,
+      "buildLogEntries": 15,
+      "pushLogged": true,
+      "digest": "registry.flow.test:5000/flow/portal@sha256:c0b039271b3c4c478999a3dd16b66d0b5604182994a47060335da6fab572dc6e",
+      "deployment": "65d7cb15a1d21feb93d45e23e3f1c01f",
+      "release": "822b3d58e7dd80cf81cdd32a68d1e03c",
+      "operation": "deploy",
+      "result": "succeeded",
+      "updated": "2026-12-21T11:42:20.148Z",
+      "manifestVerified": true
+    },
+    {
+      "label": "rollback",
+      "digest": "registry.flow.test:5000/flow/portal@sha256:0b72f3f7d580c2ace58c1bea89fb48b824fe640adb80f6d634dd0671eaed50dc",
+      "deployment": "4b289babe0e0a18b5a1d864c4023654d",
+      "release": "e5d031d7e005517edb15d1a3f5201f37",
+      "operation": "rollback",
+      "result": "succeeded",
+      "updated": "2026-12-21T11:47:45.458Z",
+      "manifestVerified": true
+    },
+    {
+      "label": "bad",
+      "commit": "f584d3eecbab02a1376043ec873ef384bcaab61e",
+      "build": "e3a5adff015918d703aa605d6b64fc48",
+      "trigger": "webhook",
+      "config": 1,
+      "buildLogEntries": 15,
+      "pushLogged": true,
+      "digest": "registry.flow.test:5000/flow/portal@sha256:d9664fe30dd6828f32ca84cd3af703e2b6eef0ce183959371efb34d2522b20bf",
+      "deployment": "daa6a549c9224ca5974c58a1274b0d86",
+      "release": "688f9567888345254788a2923d2db7dc",
+      "operation": "deploy",
+      "result": "failed",
+      "category": "runtime",
+      "updated": "2026-12-21T11:49:05.15Z",
+      "manifestVerified": true
+    },
+    {
+      "label": "v3",
+      "commit": "1808d1dae6f1674637861ab2c407eb2afde082d5",
+      "build": "aab9d6b8b424e24c6b2d6540a73b30a8",
+      "trigger": "webhook",
+      "config": 2,
+      "buildLogEntries": 20,
+      "pushLogged": true,
+      "digest": "registry.flow.test:5000/flow/portal@sha256:ce2b287877882385a32cea3d2f6fcdbe2c4bc0ce10a1dd6e3903ffde821a350f",
+      "deployment": "2373e97afebb3289b9717e93f697e676",
+      "release": "cb92333cfbfe23a9277b9fae7853060a",
+      "operation": "deploy",
+      "result": "failed",
+      "category": "runtime",
+      "updated": "2026-12-21T11:52:19.649Z",
+      "manifestVerified": true
+    },
+    {
+      "label": "v3.1",
+      "commit": "0cec7737343cde9293b39bfc0fd9ee3b0ab0982d",
+      "build": "af6595a6248015fb84016130bf8a441a",
+      "trigger": "webhook",
+      "config": 2,
+      "buildLogEntries": 20,
+      "pushLogged": true,
+      "digest": "registry.flow.test:5000/flow/portal@sha256:77cd6668882bd6f3210bd85c519a94121bffdaee26bdaf5fec1fccc0a9b332e7",
+      "deployment": "e5a6594934fc0920dff0d1c1e3a5367a",
+      "release": "a4aa20df5074cdce46af1193259f32e2",
+      "operation": "deploy",
+      "result": "succeeded",
+      "updated": "2026-12-21T11:53:44.515Z",
+      "manifestVerified": true
+    },
+    {
+      "label": "v4",
+      "commit": "4341b43ed39bf2dbcd681368e0d0bb950527d000",
+      "build": "56e2b52c54c427f26fb5105c7dbf17cf",
+      "trigger": "webhook",
+      "config": 2,
+      "buildLogEntries": 20,
+      "pushLogged": true,
+      "digest": "registry.flow.test:5000/flow/portal@sha256:b0185c0ce770f3c71b0961531a575ed1f5c218b108df398ecb62bec4533a267b",
+      "deployment": "ac86500ff210c9b21ee4914f8f5ed9fa",
+      "release": "3a823841741b88c8cb65ab27b801898f",
+      "operation": "deploy",
+      "result": "succeeded",
+      "updated": "2026-12-21T11:54:19.253Z",
+      "manifestVerified": true
+    },
+    {
+      "label": "rollback",
+      "digest": "registry.flow.test:5000/flow/portal@sha256:77cd6668882bd6f3210bd85c519a94121bffdaee26bdaf5fec1fccc0a9b332e7",
+      "deployment": "02083c8796344fffcfe1888abec548fd",
+      "release": "a4aa20df5074cdce46af1193259f32e2",
+      "operation": "rollback",
+      "result": "succeeded",
+      "updated": "2026-12-21T11:56:50.281Z",
+      "manifestVerified": true
+    }
+  ],
+  "incidents": [
+    {
+      "id": "6867ba654e31ddcf84d4836dfe934568",
+      "status": "resolved",
+      "deliveries": [
+        {
+          "event": "recovered",
+          "status": "delivered",
+          "delivered_at": "2026-12-21T12:00:05.279Z"
+        },
+        {
+          "event": "opened",
+          "status": "delivered",
+          "delivered_at": "2026-12-21T11:56:05.278Z"
+        }
+      ]
+    },
+    {
+      "id": "1d99b30703cbd6bfbd42bb9e0ff1d7be",
+      "status": "resolved",
+      "deliveries": [
+        {
+          "event": "recovered",
+          "status": "delivered",
+          "delivered_at": "2026-12-21T11:49:26.361Z"
+        },
+        {
+          "event": "opened",
+          "status": "delivered",
+          "delivered_at": "2026-12-21T11:43:02.498Z"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "from": "2026-12-21T11:12:57.089Z",
+    "to": "2026-12-21T12:12:57.09Z",
+    "summary": {
+      "request_count": 2297,
+      "error_count": 390,
+      "error_rate": 0.16978667827601218,
+      "p50_latency_ms": 2.5010912247771375,
+      "p95_latency_ms": 4.75207332707656,
+      "p99_latency_ms": 4.952160625058731,
+      "ingress_bytes": 146934,
+      "egress_bytes": 9674
+    },
+    "series": [
+      "cpu_usage",
+      "egress_bytes",
+      "error_rate",
+      "ingress_bytes",
+      "latency_p50",
+      "latency_p95",
+      "latency_p99",
+      "memory_usage",
+      "network_receive_bytes",
+      "network_transmit_bytes",
+      "request_rate"
+    ],
+    "instances": 1,
+    "inventory": {
+      "total": 1,
+      "present": 1,
+      "absent": 0,
+      "running": 1,
+      "restarting": 0,
+      "exited": 0,
+      "healthy": 1,
+      "unhealthy": 0,
+      "starting": 0,
+      "no_healthcheck": 0
+    },
+    "hostname": "portal.owndock.test",
+    "route": "ready",
+    "active": "02083c8796344fffcfe1888abec548fd"
+  },
+  "deploymentLogs": [
+    {
+      "label": "v1.2",
+      "events": [
+        "flow v1.2 /ok",
+        "flow v1.2 /ok"
+      ]
+    },
+    {
+      "label": "v1.3",
+      "events": [
+        "flow v1.3 /error",
+        "flow v1.3 /error"
+      ]
+    },
+    {
+      "label": "v2",
+      "events": [
+        "flow v2 /ok",
+        "flow v2 /ok"
+      ]
+    },
+    {
+      "label": "rollback",
+      "events": [
+        "flow v1.3 /check",
+        "flow v1.3 /check"
+      ]
+    },
+    {
+      "label": "v3.1",
+      "events": [
+        "flow v3.1 /ok",
+        "flow v3.1 /error"
+      ]
+    },
+    {
+      "label": "v4",
+      "events": [
+        "flow v4 /error",
+        "flow v4 /ok"
+      ]
+    },
+    {
+      "label": "rollback",
+      "events": [
+        "flow v3.1 /error",
+        "flow v3.1 /ok"
+      ]
+    }
+  ],
+  "attempts": [
+    {
+      "commit": "4341b43ed39bf2dbcd681368e0d0bb950527d000",
+      "build": "56e2b52c54c427f26fb5105c7dbf17cf",
+      "result": "succeeded"
+    },
+    {
+      "commit": "0cec7737343cde9293b39bfc0fd9ee3b0ab0982d",
+      "build": "af6595a6248015fb84016130bf8a441a",
+      "result": "succeeded"
+    },
+    {
+      "commit": "1808d1dae6f1674637861ab2c407eb2afde082d5",
+      "build": "aab9d6b8b424e24c6b2d6540a73b30a8",
+      "result": "succeeded"
+    },
+    {
+      "commit": "f584d3eecbab02a1376043ec873ef384bcaab61e",
+      "build": "e3a5adff015918d703aa605d6b64fc48",
+      "result": "succeeded"
+    },
+    {
+      "commit": "ed00790129f8a4654e63d56c0eaea968e4dabdd3",
+      "build": "e7352435cb1c788da32ac1224c97032d",
+      "result": "succeeded"
+    },
+    {
+      "commit": "ed00790129f8a4654e63d56c0eaea968e4dabdd3",
+      "build": "7f7ebcf91fcc56278ba60923e8f1176a",
+      "result": "failed",
+      "category": "build_resource_limit"
+    },
+    {
+      "commit": "c0089bc6f65d017e6834e449eee4250d63010a56",
+      "build": "dcf383d23edefb15eaa8a146ba18c4fe",
+      "result": "succeeded"
+    },
+    {
+      "commit": "ca59a9279cd659c700ab0f2806ae22f7366c3a21",
+      "build": "cf06e1ccfefb7967fd4001fafed0bc15",
+      "result": "succeeded"
+    },
+    {
+      "commit": "f8c6e33ec429f03e01b9ffe9d9cacb984c49a585",
+      "build": "a75c073dcc6507172605ff2e2f148144",
+      "result": "failed",
+      "category": "build_resource_limit"
+    },
+    {
+      "commit": "7426314df3387e97abe5da89ed960ad9a6d3c683",
+      "build": "ab84f0a70537606bdaf6517b0de9d768",
+      "result": "succeeded"
+    },
+    {
+      "commit": "f387783172a2fcd84023892d36ff148f52a242cc",
+      "build": "2aed429c566ad0a0615d70b5b5f0671f",
+      "result": "failed",
+      "category": "build_resource_limit"
+    },
+    {
+      "commit": "f387783172a2fcd84023892d36ff148f52a242cc",
+      "build": "5dc24bcdd099712563ea7c275c140caa",
+      "result": "failed",
+      "category": "registry_push"
+    },
+    {
+      "commit": "069c148a314fc3d449d4a0ac446282e695b54660",
+      "build": "22084b37234b5b3325c14ae4095ef1c3",
+      "result": "failed",
+      "category": "registry_push"
+    }
+  ],
+  "faultWindow": {
+    "summary": {
+      "request_count": 227,
+      "error_count": 114,
+      "error_rate": 0.5022026431718062,
+      "p50_latency_ms": 2.5,
+      "p95_latency_ms": 4.75,
+      "p99_latency_ms": 4.95,
+      "ingress_bytes": 14672,
+      "egress_bytes": 682
+    },
+    "from": "2026-12-21T11:54:09.486Z",
+    "to": "2026-12-21T11:56:09.487Z",
+    "latest": {
+      "cpu_usage": {
+        "timestamp": "2026-12-21T11:56:09.486Z",
+        "value": 1.1279718565001775
+      },
+      "egress_bytes": {
+        "timestamp": "2026-12-21T11:56:09.486Z",
+        "value": 5.672727272727273
+      },
+      "error_rate": {
+        "timestamp": "2026-12-21T11:56:09.486Z",
+        "value": 0.5
+      },
+      "ingress_bytes": {
+        "timestamp": "2026-12-21T11:56:09.486Z",
+        "value": 121.96363636363637
+      },
+      "latency_p50": {
+        "timestamp": "2026-12-21T11:56:09.486Z",
+        "value": 2.5
+      },
+      "latency_p95": {
+        "timestamp": "2026-12-21T11:56:09.486Z",
+        "value": 4.75
+      },
+      "latency_p99": {
+        "timestamp": "2026-12-21T11:56:09.486Z",
+        "value": 4.95
+      },
+      "memory_usage": {
+        "timestamp": "2026-12-21T11:56:09.486Z",
+        "value": 3735552
+      },
+      "network_receive_bytes": {
+        "timestamp": "2026-12-21T11:55:09.486Z",
+        "value": 1.8953000000000002
+      },
+      "network_transmit_bytes": {
+        "timestamp": "2026-12-21T11:55:09.486Z",
+        "value": 1.8953000000000002
+      },
+      "request_rate": {
+        "timestamp": "2026-12-21T11:56:09.486Z",
+        "value": 1.8909090909090909
+      }
+    },
+    "incident": "6867ba654e31ddcf84d4836dfe934568"
+  },
+  "finalFlow": {
+    "releases": [
+      {
+        "deployment": "e5a6594934fc0920dff0d1c1e3a5367a",
+        "digest": "registry.flow.test:5000/flow/portal@sha256:77cd6668882bd6f3210bd85c519a94121bffdaee26bdaf5fec1fccc0a9b332e7",
+        "operation": "deploy",
+        "commit": "0cec7737343cde9293b39bfc0fd9ee3b0ab0982d"
+      },
+      {
+        "deployment": "ac86500ff210c9b21ee4914f8f5ed9fa",
+        "digest": "registry.flow.test:5000/flow/portal@sha256:b0185c0ce770f3c71b0961531a575ed1f5c218b108df398ecb62bec4533a267b",
+        "operation": "deploy",
+        "commit": "4341b43ed39bf2dbcd681368e0d0bb950527d000"
+      },
+      {
+        "deployment": "02083c8796344fffcfe1888abec548fd",
+        "digest": "registry.flow.test:5000/flow/portal@sha256:77cd6668882bd6f3210bd85c519a94121bffdaee26bdaf5fec1fccc0a9b332e7",
+        "operation": "rollback"
+      }
+    ],
+    "hostname": "portal.owndock.test",
+    "metrics": {
+      "request_count": 1002,
+      "error_count": 143,
+      "error_rate": 0.14271457085828343,
+      "p50_latency_ms": 2.5,
+      "p95_latency_ms": 4.75,
+      "p99_latency_ms": 4.95,
+      "ingress_bytes": 64637,
+      "egress_bytes": 4440
+    },
+    "incident": "6867ba654e31ddcf84d4836dfe934568"
+  }
+}

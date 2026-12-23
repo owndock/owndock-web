@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 700 200" fill="none">
+  <defs>
+    <pattern id="grid" width="88" height="44" patternUnits="userSpaceOnUse">
+      <path d="M0 22 44 0 88 22 44 44Z" stroke="#4896ff" stroke-opacity=".22" stroke-width=".8"/>
+      <circle cx="44" r="1.6" fill="#63cbff"/>
+    </pattern>
+    <linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".45" stop-color="white"/></linearGradient>
+    <mask id="mask"><rect width="700" height="200" fill="url(#fade)"/></mask>
+    <linearGradient id="glass" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#047bff"/><stop offset=".48" stop-color="#1e4ab9"/><stop offset="1" stop-color="#51eeff"/>
+    </linearGradient>
+    <linearGradient id="side"><stop stop-color="#144dbe"/><stop offset=".5" stop-color="#237df5"/><stop offset=".51" stop-color="#103c93"/><stop offset="1" stop-color="#0b2763"/></linearGradient>
+    <linearGradient id="top" x2=".7" y2="1"><stop stop-color="#b4fcff"/><stop offset="1" stop-color="#31acff"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#008fff" stop-opacity=".56"/><stop offset="1" stop-color="#007bff" stop-opacity="0"/></radialGradient>
+    <g id="base" stroke-linejoin="round">
+      <path d="M-80 0 0 40 80 0V10L0 50 -80 10Z" fill="url(#side)" stroke="#427eff"/>
+      <path d="M0 -40 80 0 0 40 -80 0Z" fill="url(#glass)" stroke="#87e9ff"/>
+      <path d="M0 -32 64 0 0 32 -64 0Z" fill="#0a367f" stroke="#3cdfff"/>
+      <path d="M-68 11 -43 23M10 40 34 28" stroke="#6ffaff" stroke-width="2"/>
+    </g>
+    <g id="cube" stroke="#8ce8ff" stroke-width="1.1" stroke-linejoin="round">
+      <path d="M0 -42 40 -22 0 -2 -40 -22Z" fill="url(#top)"/>
+      <path d="M-40 -22 0 -2 40 -22V22L0 42 -40 22Z" fill="url(#side)"/>
+      <path d="M0 -2V42M-40 -19 0 1 40 -19"/>
+      <path d="M-33 9 -17 17M-33 15 -17 23M7 29 12 26M16 24 21 21" stroke="#6cedff" stroke-width="2.5"/>
+    </g>
+    <g id="node"><use xlink:href="#base" transform="scale(.56)"/><use xlink:href="#cube" transform="translate(0 -22) scale(.56)"/></g>
+  </defs>
+  <g mask="url(#mask)">
+    <rect width="700" height="200" fill="url(#grid)"/>
+    <ellipse cx="440" cy="108" rx="260" ry="158" fill="url(#glow)"/>
+    <g stroke="#53c4ff" stroke-width="1.4">
+      <path d="M-10 93 88 44 176 88H282L370 132H505L616 77 710 124M44 198 132 154H264L352 110 308 88 396 44H528L616 0"/>
+      <path d="M264 0 352 44 264 88 352 132 308 154 396 198M440 110 572 176 704 110M528 110 616 154H700" stroke-dasharray="5 4"/>
+      <path d="M176 88H232M286 143 320 126M528 120 558 105M561 27 589 13M625 81 672 105" stroke="#70f9ff" stroke-width="2.5"/>
+    </g>
+    <g fill="#82fcff"><circle cx="176" cy="88" r="3"/><circle cx="308" cy="154" r="3"/><circle cx="528" cy="44" r="3"/><circle cx="616" cy="154" r="3"/></g>
+    <use xlink:href="#node" transform="translate(263 88) scale(.84)"/>
+    <use xlink:href="#node" transform="translate(608 79) scale(.95)"/>
+    <use xlink:href="#node" transform="translate(553 166) scale(.65)"/>
+    <use xlink:href="#base" y="137" x="430"/>
+    <use xlink:href="#base" y="119" x="430"/>
+    <use xlink:href="#base" y="101" x="430"/>
+    <use xlink:href="#cube" transform="translate(430 66) scale(1.08)"/>
+    <path d="M386 44V6M473 44V6M430 19V0M264 146V115M553 145V95" stroke="#6fcaff" stroke-dasharray="3 4" opacity=".7"/>
+  </g>
+</svg>

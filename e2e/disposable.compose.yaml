@@ -1,0 +1,17 @@
+services:
+  mongodb:
+    environment:
+      # Docker Desktop may use a Linux 6.19-7.0.13 kernel. Production remains
+      # fail-closed behind OwnDock's kernel preflight; this is test-only.
+      GLIBC_TUNABLES: glibc.pthread.rseq=1
+
+  server:
+    volumes:
+      - ${OWNDOCK_E2E_CONFIG_PATH:?required}:/etc/owndock/config.yaml:ro
+
+  prometheus:
+    networks:
+      - data
+      - ingress
+    ports:
+      - "127.0.0.1:${OWNDOCK_E2E_PROMETHEUS_PORT:?required}:9090"

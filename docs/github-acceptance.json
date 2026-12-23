@@ -1,0 +1,87 @@
+{
+  "repository": "private-repository",
+  "visibility": "private",
+  "trigger": "GitHub ref polling via temporary local process, OwnDock Trigger API",
+  "builds": [
+    {
+      "id": "f1f889541d368e898b67b27d0f4750ab",
+      "commit": "bc708fb3aa68f709e63a2c3dd4fb7c94f9f6347c",
+      "status": "succeeded",
+      "trigger": "trigger_api",
+      "build_logs": 20,
+      "release_id": "d5d2b642d7ffd97f1a3e7436e2fa2e12",
+      "image": "registry.flow.test:5000/flow/portal@sha256:094e7e5bcd82d9eeb4b2ddced7ee3edb0269237ac7b351096c792c37fed3f5d3"
+    },
+    {
+      "id": "a8d712652873598c078115dc7196aaf5",
+      "commit": "d5d5f9502e0a36f86a6e4e604a2d2eea9a1b6ac8",
+      "status": "succeeded",
+      "trigger": "trigger_api",
+      "build_logs": 20,
+      "release_id": "d831d7f5b6bf7f5dc95f82cc9b4b6ed2",
+      "image": "registry.flow.test:5000/flow/portal@sha256:6a8e789a7567514cda0b6aeb1395e8038ced0d192e8a9ee9435dde1e7c747e90"
+    }
+  ],
+  "deployments": [
+    {
+      "id": "9759cbd66f377b744a060f8057e27f74",
+      "operation": "deploy",
+      "release_id": "d831d7f5b6bf7f5dc95f82cc9b4b6ed2",
+      "status": "succeeded",
+      "trigger_source": "automatic",
+      "release_image_digest": "registry.flow.test:5000/flow/portal@sha256:6a8e789a7567514cda0b6aeb1395e8038ced0d192e8a9ee9435dde1e7c747e90",
+      "created_at": "2026-12-21T12:45:02.427Z",
+      "updated_at": "2026-12-21T12:45:37.132Z",
+      "log_sample": "flow v3.1 /error"
+    },
+    {
+      "id": "4e0863ef14979c1a0e7b28c329e91d06",
+      "operation": "deploy",
+      "release_id": "d5d2b642d7ffd97f1a3e7436e2fa2e12",
+      "status": "succeeded",
+      "trigger_source": "automatic",
+      "release_image_digest": "registry.flow.test:5000/flow/portal@sha256:094e7e5bcd82d9eeb4b2ddced7ee3edb0269237ac7b351096c792c37fed3f5d3",
+      "created_at": "2026-12-21T12:45:34.702Z",
+      "updated_at": "2026-12-21T12:46:11.924Z",
+      "log_sample": "flow v4 /error"
+    },
+    {
+      "id": "9cfe34b94ca83225c12690f256ced867",
+      "operation": "rollback",
+      "release_id": "d831d7f5b6bf7f5dc95f82cc9b4b6ed2",
+      "status": "succeeded",
+      "trigger_source": "manual",
+      "release_image_digest": "registry.flow.test:5000/flow/portal@sha256:6a8e789a7567514cda0b6aeb1395e8038ced0d192e8a9ee9435dde1e7c747e90",
+      "created_at": "2026-12-21T12:46:48.109Z",
+      "updated_at": "2026-12-21T12:47:22.753Z",
+      "log_sample": "flow v3.1 /error"
+    }
+  ],
+  "fault_window": {
+    "from": "2026-12-21T12:44:48Z",
+    "to": "2026-12-21T12:46:48Z",
+    "summary": {
+      "request_count": 256,
+      "error_count": 131,
+      "error_rate": 0.51171875,
+      "p50_latency_ms": 2.5,
+      "p95_latency_ms": 4.75,
+      "p99_latency_ms": 4.95,
+      "ingress_bytes": 14717,
+      "egress_bytes": 766
+    }
+  },
+  "metrics": [
+    "cpu_usage",
+    "egress_bytes",
+    "error_rate",
+    "ingress_bytes",
+    "latency_p50",
+    "latency_p95",
+    "latency_p99",
+    "memory_usage",
+    "network_receive_bytes",
+    "network_transmit_bytes",
+    "request_rate"
+  ]
+}

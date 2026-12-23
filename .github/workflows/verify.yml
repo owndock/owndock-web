@@ -1,0 +1,46 @@
+name: Verify Web
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run security:audit
+      - run: npm run contract:check
+      - run: npm run build
+      - name: Build and verify the production Web image
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_time=$(date -u -d "$(git show -s --format=%cI HEAD)" '+%Y-%m-%dT%H:%M:%SZ')
+          docker build \
+            --build-arg VERSION=0.0.0-test \
+            --build-arg COMMIT="${GITHUB_SHA}" \
+            --build-arg BUILD_TIME="${build_time}" \
+            --tag owndock-web:test .
+          npm run test:container
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run test:e2e:hermetic
+      - run: npm run test:e2e:visual
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: hermetic-browser-evidence
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14

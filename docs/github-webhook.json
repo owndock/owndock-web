@@ -1,0 +1,102 @@
+{
+  "repository": "private-repository",
+  "visibility": "private",
+  "trigger": "GitHub push webhook",
+  "ping_statuses": [
+    413,
+    202
+  ],
+  "webhook_removed": true,
+  "builds": [
+    {
+      "guid": "1ac85bba-fd3e-11f1-8ff7-6fee749a1285",
+      "commit": "7b6c9e715c3f136039206d46d5d8b91c9e167faa",
+      "build_id": "8d022eceb0603aa86bf0f36290b4a16d",
+      "status": 202,
+      "seconds": 6.2,
+      "redelivery": false,
+      "trigger": "webhook",
+      "build_status": "succeeded",
+      "build_logs": 20,
+      "release_id": "cba900aef6fcd9bce63627e92b3493e9",
+      "image": "registry.flow.test:5000/flow/portal@sha256:582299d19a891cbd3e9f02229dfcfa5f14df5b0408de7598b2f776da2c218708",
+      "registry_head": 200
+    },
+    {
+      "guid": "02b46334-fd3e-11f1-970a-ae012f71b51f",
+      "commit": "75b7084ea081799fb7166f1bb9b6a0bfffcfac8f",
+      "build_id": "73b7e76d10ec48f6726c1c4fe6fea66e",
+      "status": 202,
+      "seconds": 7.27,
+      "redelivery": false,
+      "trigger": "webhook",
+      "build_status": "succeeded",
+      "build_logs": 20,
+      "release_id": "499c5cf38f9d3eaf70e9410f5fbd39cc",
+      "image": "registry.flow.test:5000/flow/portal@sha256:f35938fba88ad228e52a476e501b611994f981fe90beaf9ebb7ce311e6a7a919",
+      "registry_head": 200
+    }
+  ],
+  "deployments": [
+    {
+      "id": "bd4f5566ab3df8c972010108a6f96eb2",
+      "operation": "deploy",
+      "release_id": "499c5cf38f9d3eaf70e9410f5fbd39cc",
+      "status": "succeeded",
+      "trigger_source": "automatic",
+      "release_image_digest": "registry.flow.test:5000/flow/portal@sha256:f35938fba88ad228e52a476e501b611994f981fe90beaf9ebb7ce311e6a7a919",
+      "created_at": "2026-12-21T12:57:15.895Z",
+      "updated_at": "2026-12-21T12:57:48.794Z",
+      "log_sample": "flow v3.1 /error"
+    },
+    {
+      "id": "b240337b7294b6cd6fc5c3155bf48493",
+      "operation": "deploy",
+      "release_id": "cba900aef6fcd9bce63627e92b3493e9",
+      "status": "succeeded",
+      "trigger_source": "automatic",
+      "release_image_digest": "registry.flow.test:5000/flow/portal@sha256:582299d19a891cbd3e9f02229dfcfa5f14df5b0408de7598b2f776da2c218708",
+      "created_at": "2026-12-21T12:57:48.838Z",
+      "updated_at": "2026-12-21T12:58:23.568Z",
+      "log_sample": "flow v4 /error"
+    },
+    {
+      "id": "c72fa513d27718bc8829ecc7b92b1ede",
+      "operation": "rollback",
+      "release_id": "499c5cf38f9d3eaf70e9410f5fbd39cc",
+      "status": "succeeded",
+      "trigger_source": "manual",
+      "release_image_digest": "registry.flow.test:5000/flow/portal@sha256:f35938fba88ad228e52a476e501b611994f981fe90beaf9ebb7ce311e6a7a919",
+      "created_at": "2026-12-21T13:23:05.172Z",
+      "updated_at": "2026-12-21T13:23:39.193Z",
+      "log_sample": "flow v3.1 /error"
+    }
+  ],
+  "fault_window": {
+    "from": "2026-12-21T12:57:55Z",
+    "to": "2026-12-21T12:59:55Z",
+    "summary": {
+      "request_count": 292,
+      "error_count": 146,
+      "error_rate": 0.5,
+      "p50_latency_ms": 2.5,
+      "p95_latency_ms": 4.749999999999999,
+      "p99_latency_ms": 4.949999999999999,
+      "ingress_bytes": 16795,
+      "egress_bytes": 876
+    }
+  },
+  "metrics": [
+    "cpu_usage",
+    "egress_bytes",
+    "error_rate",
+    "ingress_bytes",
+    "latency_p50",
+    "latency_p95",
+    "latency_p99",
+    "memory_usage",
+    "network_receive_bytes",
+    "network_transmit_bytes",
+    "request_rate"
+  ]
+}

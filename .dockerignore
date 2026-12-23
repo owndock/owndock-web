@@ -1,0 +1,17 @@
+.git
+.github/*
+!.github/workflows
+.github/workflows/*
+!.github/workflows/release.yml
+!.github/workflows/verify.yml
+.idea
+*.tsbuildinfo
+.DS_Store
+dist
+node_modules
+playwright-report
+test-results
+*.log
+.env
+.env.*
+!.env.example
