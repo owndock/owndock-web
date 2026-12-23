@@ -4,6 +4,10 @@ OwnDock Web is the browser console for OwnDock. It is a standalone React applica
 
 Product, architecture, API-coverage, and ChatGPT handoff documentation starts at [`docs/README.md`](docs/README.md). For a new conversation or engineer, use [`docs/CHATGPT_APP_CONTEXT.md`](docs/CHATGPT_APP_CONTEXT.md) as the self-contained context package.
 
+## Navigation
+
+Use the star in the sidebar to pin or unpin the current menu item and open up to five recently visited sections. Shortcuts follow the selected project and respect your current permissions. The browser stores menu identifiers separately for each user and workspace.
+
 ## Requirements
 
 - Node.js 22.12–24.x

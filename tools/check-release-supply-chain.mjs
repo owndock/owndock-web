@@ -25,7 +25,8 @@ for (const action of actions) {
 
 const bases = [...dockerfile.matchAll(/^FROM\s+(?:--platform=\$BUILDPLATFORM\s+)?([^\s]+)(?:\s+AS\s+\w+)?$/gim)]
   .map((match) => match[1])
-if (bases.length !== 2 || bases.some((base) => !/@sha256:[0-9a-f]{64}$/.test(base))) {
+const stages = dockerfile.match(/^[ \t]*FROM[ \t]+/gim) ?? []
+if (stages.length !== 2 || bases.length !== stages.length || bases.some((base) => !/@sha256:[0-9a-f]{64}$/.test(base))) {
   fail('both production image stages must use immutable digests')
 }
 if (!dockerfile.includes('USER nginx') ||
