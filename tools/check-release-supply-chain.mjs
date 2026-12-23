@@ -23,7 +23,7 @@ for (const action of actions) {
   if (!/^[^@]+@[0-9a-f]{40}$/.test(action)) fail(`action is not pinned by full commit: ${action}`)
 }
 
-const bases = [...dockerfile.matchAll(/^FROM\s+([^\s]+)(?:\s+AS\s+\w+)?$/gim)]
+const bases = [...dockerfile.matchAll(/^FROM\s+(?:--platform=\$BUILDPLATFORM\s+)?([^\s]+)(?:\s+AS\s+\w+)?$/gim)]
   .map((match) => match[1])
 if (bases.length !== 2 || bases.some((base) => !/@sha256:[0-9a-f]{64}$/.test(base))) {
   fail('both production image stages must use immutable digests')
