@@ -33,9 +33,12 @@ jobs:
             --build-arg BUILD_TIME="${build_time}" \
             --tag owndock-web:test .
           npm run test:container
-      - run: npx playwright install --with-deps chromium firefox webkit
-      - run: npm run test:e2e:hermetic
-      - run: npm run test:e2e:visual
+      - name: Test with the browser versions and fonts used for Linux snapshots
+        run: |
+          docker run --rm --network none --shm-size=1g \
+            -v "$PWD:/app" -w /app \
+            mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27 \
+            sh -ec 'npm run test:e2e:hermetic && npm run test:e2e:visual -- --update-snapshots=none'
       - name: Upload browser evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

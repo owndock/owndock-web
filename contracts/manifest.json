@@ -2,7 +2,7 @@
   "schema_version": 1,
   "contract_version": "1.20.0",
   "backend_repository": "github.com/owndock/owndock",
-  "backend_commit": "1f7f2575ac522229f9025a34a1115db495e72f25",
+  "backend_commit": "4ba24954388a7a655908971cf6d9df5b5c5e7172",
   "backend_worktree_changes": false,
   "captured_at": "2026-12-23",
   "openapi_sha256": "eae53b312630b0420487beda5d250523e4823021f80ece1dd79c9bdbd4f5a8fe"
