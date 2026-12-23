@@ -2,9 +2,9 @@ import { projectsQuery } from '../../modules/projects/queries'
 import { DeploymentNotifications } from "../../modules/projects/DeploymentNotifications"
 import { multiWorkspace, workspaceBase } from '../../shared/config/workspace'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Dropdown, Layout, Menu, Select, Result, Space, Spin, Typography } from 'antd'
+import { Button, Dropdown, Layout, Menu, Modal, Select, Result, Space, Spin, Typography } from 'antd'
 import {
-  Star, SquareTerminal, ListChecks, DatabaseBackup, Container, Activity, AppWindow, BellRing, Boxes, ChevronDown, FileText, FolderKanban, Gauge, GitBranch, Hammer, HardDrive,
+  PanelLeftClose, PanelLeftOpen, Star, SquareTerminal, ListChecks, DatabaseBackup, Container, Activity, AppWindow, BellRing, Boxes, ChevronDown, FileText, FolderKanban, Gauge, GitBranch, Hammer, HardDrive,
   KeyRound, Layers3, LayoutDashboard, Library, LogOut, PackageCheck, Rocket, Route, ScrollText, Server, Settings, ShieldCheck, Tags, Target, Users, Workflow, Wrench,
 } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
@@ -67,50 +67,56 @@ function WorkspaceShell({ scope }: { scope: string }) {
   useEffect(() => {
     menu.current?.querySelector('.ant-menu-item-selected')?.scrollIntoView({ block:'nearest' })
   }, [selectedKey])
+  const [destination, setDestination] = useState<{ key: string; label: string }>()
+  const [compact, setCompact] = useState(() => readMenu(scope + '.layout').includes('compact'))
+  const [mobile, setMobile] = useState(false)
+  const rail = compact && !mobile
   const link = (key: string, Icon: typeof Boxes, label: string, path = '/' + key) =>
-    ({ key, icon: <Icon size={17} />, label, onClick: () => void navigate(path) })
+    ({ key, icon: <Icon size={17} />, label, onClick: (): void => void navigate(path) })
   const projectModules = new Set(['applications', 'environments', 'application-routes', 'repositories', 'build-configurations', 'builds', 'artifacts', 'releases', 'deployments', 'registry', 'containers', 'runtime-targets'])
   const switchProject = (id: string) => {
     if (!id) return void navigate('/overview')
     const section = projectId && projectModules.has(selectedKey) ? '/' + selectedKey : ''
     void navigate('/projects/' + encodeURIComponent(id) + section)
   }
-  const local = (key: string, Icon: typeof Boxes, label: string) => link(key, Icon, label, '/projects/' + projectId + '/' + key)
+  const local = (key: string, Icon: typeof Boxes, label: string) => ({
+    ...link(key, Icon, label),
+    onClick: () => projectId
+      ? void navigate('/projects/' + encodeURIComponent(projectId) + '/' + key)
+      : setDestination({ key, label }),
+  })
   const group = (label: string, children: ReturnType<typeof link>[]) => ({ type:'group' as const, label, children })
   const groups = [
     group(t('nav.workspace'), [
       link('organization-overview', LayoutDashboard, t('nav.overview'), '/overview'),
       link('projects', FolderKanban, t('nav.projects')),
+      ...(projectId ? [link('project-overview', Boxes, t('nav.projectOverview'), '/projects/' + projectId)] : []),
+    ]),
+    group(english ? 'Applications' : '应用中心', [
+      local('applications', AppWindow, t('nav.applications')),
       link('templates', Library, t('nav.templates')),
+      local('environments', Layers3, t('nav.environments')),
+      local('application-routes', Route, t('nav.routes')),
     ]),
-    ...(projectId ? [
-      group(t('nav.projectApplications'), [
-        link('project-overview', Boxes, t('nav.projectOverview'), '/projects/' + projectId),
-        local('applications', AppWindow, t('nav.applications')),
-        local('environments', Layers3, t('nav.environments')),
-        local('application-routes', Route, t('nav.routes')),
-      ]),
-    ] : []),
-    group(english ? 'CI/CD & delivery' : 'CI/CD 与交付', [
+    group('CI/CD', [
       link('cicd', Workflow, english ? 'CI/CD overview' : 'CI/CD 总览'),
-      ...(projectId ? [
-        local('repositories', GitBranch, t('nav.repositories')),
-        local('build-configurations', Workflow, t('nav.pipelines')),
-        local('builds', Hammer, english ? 'Build history' : '构建历史'),
-        local('artifacts', PackageCheck, english ? 'Artifacts' : '构建制品'),
-        local('releases', Tags, t('nav.releases')),
-        local('deployments', Rocket, t('nav.deployments')),
-      ] : []),
+      local('build-configurations', Workflow, t('nav.pipelines')),
+      local('repositories', GitBranch, t('nav.repositories')),
+      local('builds', Hammer, english ? 'Build history' : '构建历史'),
+      local('deployments', Rocket, t('nav.deployments')),
+      local('releases', Tags, t('nav.releases')),
     ]),
-    ...(projectId ? [group(english ? 'Images' : '镜像管理', [
+    group(english ? 'Images' : '镜像中心', [
       local('registry', Boxes, t('nav.registry')),
-    ])] : []),
+      local('artifacts', PackageCheck, english ? 'Artifacts' : '构建制品'),
+    ]),
     group(english ? 'Infrastructure' : '基础设施', [
-      ...(projectId ? [local('containers', Container, t('nav.containerHealth')),local('runtime-targets', Server, t('nav.targets'))] : []),
+      local('containers', Container, t('nav.containerHealth')),
+      local('runtime-targets', Server, t('nav.targets')),
       ...(infra ? [link('managed-hosts', HardDrive, t('nav.hosts')),link('infrastructure', Layers3, english ? 'Storage & networks' : '存储与网络')] : []),
 
     ]),
-    group(english ? 'Observability' : '可观测性', [
+    group(english ? 'Monitoring & alerts' : '监控与告警', [
       link('monitoring', Gauge, t('nav.monitoring')),
       link('logs', FileText, t('nav.logs')),
       link('traces', Activity, t('nav.traces')),
@@ -156,20 +162,21 @@ function WorkspaceShell({ scope }: { scope: string }) {
 
   return (
     <Layout className="app-layout">
-      <Sider className="app-sidebar" width={236} breakpoint="lg" collapsedWidth={0}>
+      <Sider className={rail ? 'app-sidebar rail' : 'app-sidebar'} width={rail ? 72 : 232} onBreakpoint={setMobile} breakpoint="lg" collapsedWidth={0}>
         <button className="brand" type="button" onClick={() => void navigate('/overview')}>
           <img src="/favicon.svg" alt="" width="31" />
           <strong>OwnDock</strong>
         </button>
-        <Select className="scope-picker" showSearch optionFilterProp="label"
+        {!rail && <Select className="scope-picker" showSearch optionFilterProp="label"
           aria-label={english ? 'Switch project' : '切换项目'}
           prefix={<FolderKanban size={16} />} value={projectId || ''}
           loading={projects.isLoading} popupMatchSelectWidth={260}
           options={[{value:'',label:english ? 'All projects' : '全部项目'}, ...(projects.data ?? []).map(({id,name}) => ({value:id,label:name}))]}
-          onChange={switchProject} />
-        {!projectId && <div className="scope-hint">{english ? 'Choose a project for apps, pipelines and containers.' : '选择项目后可管理应用、流水线和容器。'}</div>}
+          onChange={switchProject} />}
         <div className="sidebar-scroll" ref={menu}>
-          <Menu className="app-menu" mode="inline" selectedKeys={[selectedKey]} items={groups.map(section => {
+          <Menu className="app-menu" mode="inline" selectedKeys={[selectedKey]} items={rail ? groups.flatMap(section => section.children.map(item => ({
+            ...item, title: item.label, icon: <span title={item.label}>{item.icon}</span>,
+          }))) : groups.map(section => {
             const index = section.children[0]!.key
             const active = section.children.some(item => item.key === selectedKey)
             const open = active || !folded.includes(index)
@@ -181,9 +188,31 @@ function WorkspaceShell({ scope }: { scope: string }) {
           })} />
         </div>
         <div className="sidebar-footnote">
-          API v{backendVersion.data.api_contract_version}
+          {!rail && <span>API v{backendVersion.data.api_contract_version}</span>}
+          {!mobile && <button className="rail-toggle" type="button"
+            aria-label={rail ? (english ? 'Expand menu' : '展开菜单') : (english ? 'Collapse menu' : '收起菜单')}
+            onClick={() => {
+              saveMenu(scope + '.layout', rail ? [] : ['compact'])
+              setCompact(!rail)
+            }}>
+            {rail ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+          </button>}
         </div>
       </Sider>
+      <Modal open={!!destination} onCancel={() => setDestination(undefined)} footer={null}
+        title={(destination?.label ?? "") + (english ? ' · Choose a project' : ' · 选择项目')}>
+        {projects.isError ? <Button onClick={() => void projects.refetch()}>{t('common.retry')}</Button>
+          : projects.isPending || projects.data.length ? <Select showSearch optionFilterProp="label" style={{ width: '100%' }}
+              placeholder={english ? 'Search projects' : '搜索项目'} loading={projects.isPending}
+              options={(projects.data ?? []).map(({id,name}) => ({value:id,label:name}))}
+              onChange={(id: string) => {
+                if (destination) void navigate('/projects/' + encodeURIComponent(id) + '/' + destination.key)
+                setDestination(undefined)
+              }} />
+          : <Button onClick={() => { setDestination(undefined); void navigate('/projects') }}>
+              {english ? 'No projects available · View projects' : '暂无可用项目，前往项目列表'}
+            </Button>}
+      </Modal>
       <Layout>
         <Header className="app-header">
           <div className="header-path">

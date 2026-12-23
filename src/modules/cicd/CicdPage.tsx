@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Button, Card, Empty, Skeleton, Space, Tag, Typography } from 'antd'
+import { Button, Card, Empty, Skeleton, Typography } from 'antd'
 import { Boxes, GitBranch, Hammer, PackageCheck, Rocket, Workflow } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -29,16 +29,8 @@ export function CicdPage() {
           <Typography.Title>CI/CD</Typography.Title>
           <Typography.Paragraph type="secondary">{english ? 'Choose a Project to manage source, builds, artifacts, and deployments.' : '选择项目后管理源码、构建、制品和部署。'}</Typography.Paragraph>
         </div>
-        <Tag color="blue">{english ? 'CURRENT PROJECT' : '当前项目'}</Tag>
-      </header>
 
-      <Card>
-        <div className="template-runtime-grid">
-          {stages.map(({ key, icon: Icon, zh, en }) => (
-            <div key={key}><span><Icon /></span><small>{english ? en : zh}</small><strong>{stages.findIndex((item) => item.key === key) + 1}</strong></div>
-          ))}
-        </div>
-      </Card>
+      </header>
 
       {projects.isPending ? (
         <div className="project-grid"><Card><Skeleton active /></Card><Card><Skeleton active /></Card></div>
@@ -47,14 +39,16 @@ export function CicdPage() {
       ) : projects.data.length === 0 ? (
         <Card className="empty-card"><Empty description={english ? 'No authorized Projects are available.' : '当前没有已授权的项目。'} /></Card>
       ) : (
-        <div className="project-grid">
+        <div className="delivery-projects">
           {projects.data.map((project) => (
             <Card key={project.id} title={project.name} extra={<Button type="link" onClick={() => void navigate(`/projects/${project.id}/builds`)}>{english ? 'Open CI/CD' : '打开 CI/CD'}</Button>}>
-              <Space wrap>
-                {stages.map(({ key, icon: Icon, zh, en }) => (
-                  <Button key={key} icon={<Icon size={15} />} onClick={() => void navigate(`/projects/${project.id}/${key}`)}>{english ? en : zh}</Button>
+              <ol className="delivery-path">
+                {stages.map(({ key, icon: Icon, zh, en }, i) => (
+                  <li key={key}><button type="button" onClick={() => void navigate(`/projects/${project.id}/${key}`)}>
+                    <span aria-hidden="true">0{i+1}</span><Icon size={20} />{english ? en : zh}
+                  </button></li>
                 ))}
-              </Space>
+              </ol>
             </Card>
           ))}
         </div>

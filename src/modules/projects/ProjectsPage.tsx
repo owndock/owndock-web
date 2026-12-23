@@ -20,7 +20,8 @@ export function ProjectsPage() {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [form] = Form.useForm<{ name: string }>()
-  const projects = useQuery(projectsQuery())
+  // A workspace member may have been granted or removed since the sidebar loaded.
+  const projects = useQuery({ ...projectsQuery(), refetchOnMount: "always" })
   const create = useMutation({
     mutationFn: createProject,
     async onSuccess(project) {

@@ -113,6 +113,19 @@ export function OverviewPage() {
 
       {overview.isError ? <DataSourceNotice kind="unavailable">{overview.error.message}</DataSourceNotice> : overview.data?.truncated ? <DataSourceNotice kind="partial">{i18n.resolvedLanguage === 'en-US' ? `Showing ${overview.data.projects_included} of ${overview.data.totals.projects} authorized projects.` : `当前显示 ${overview.data.projects_included} 个项目，共 ${overview.data.totals.projects} 个。`}</DataSourceNotice> : null}
 
+      {totals?.deployments === 0 && !overview.data?.truncated && !overview.isError && (
+          <section className="launch-card">
+            <strong>{english ? 'Quick start' : '快速开始'}</strong>
+            <div className="launch-steps">
+              <span className={(totals?.projects ?? 0) > 0 ? 'complete' : ''}><CircleCheck />{t('overview.createProject')}</span>
+              <span className={(totals?.applications ?? 0) > 0 ? 'complete' : ''}><CircleCheck />{t('overview.addApplication')}</span>
+              <span className={(totals?.ready_runtime_targets ?? 0) > 0 ? 'complete' : ''}><CircleCheck />{t('overview.connectTarget')}</span>
+              <span className={(totals?.deployments ?? 0) > 0 ? 'complete' : ''}><CircleCheck />{t('overview.startDeployment')}</span>
+            </div>
+            <Button type="link" onClick={() => void navigate('/projects')}>{t('overview.continueSetup')} <ArrowRight size={15} /></Button>
+          </section>
+      )}
+
       <section className="overview-metric-grid" aria-label={english ? 'Organization resource statistics' : '组织资源统计'}>
         <OverviewMetric icon={<FolderKanban />} label={t('overview.projects')} value={totals?.projects} loading={loading} tone="blue" />
         <OverviewMetric icon={<AppWindow />} label={t('overview.applications')} value={totals?.applications} loading={loading} tone="cyan" />
@@ -237,19 +250,7 @@ export function OverviewPage() {
             ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={audit.isError ? (english ? 'Audit events are temporarily unavailable' : '暂时无法读取审计事件') : (english ? 'No recent activity' : '暂无活动')} />}
           </Card>
 
-          <Card className="launch-card">
-            <div className="launch-icon"><Boxes /></div>
-            <p className="page-kicker">{english ? 'Quick start' : '快速开始'}</p>
-            <Typography.Title level={3}>{t('overview.quickStart')}</Typography.Title>
-            <Typography.Paragraph>{english ? 'Project → Application → Release → Deployment' : '项目 → 应用 → 版本 → 部署'}</Typography.Paragraph>
-            <div className="launch-steps">
-              <span className={(totals?.projects ?? 0) > 0 ? 'complete' : ''}><CircleCheck />{t('overview.createProject')}</span>
-              <span className={(totals?.applications ?? 0) > 0 ? 'complete' : ''}><CircleCheck />{t('overview.addApplication')}</span>
-              <span className={(totals?.ready_runtime_targets ?? 0) > 0 ? 'complete' : ''}><CircleCheck />{t('overview.connectTarget')}</span>
-              <span className={(totals?.deployments ?? 0) > 0 ? 'complete' : ''}><CircleCheck />{t('overview.startDeployment')}</span>
-            </div>
-            <Button type="primary" block onClick={() => void navigate('/projects')}>{t('overview.continueSetup')} <ArrowRight size={15} /></Button>
-          </Card>
+
         </aside>
       </div>
     </div>

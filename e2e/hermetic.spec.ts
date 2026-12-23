@@ -111,8 +111,8 @@ test('core Ops surfaces are keyboard navigable, bilingual, and responsive withou
   await page.goto('/projects/project-1/registry')
   await expect(page.getByRole('heading', { name: '镜像仓库', exact: true })).toBeVisible()
   const projectMenu = page.locator('.app-menu')
-  await expect(projectMenu.getByText('应用交付', { exact: true })).toBeVisible()
-  await expect(projectMenu.getByRole('button', { name: 'CI/CD 与交付', exact: true })).toHaveCount(1)
+  await expect(projectMenu.getByText('应用中心', { exact: true })).toBeVisible()
+  await expect(projectMenu.getByRole('button', { name: 'CI/CD', exact: true })).toHaveCount(1)
   await expect(projectMenu.getByRole('menuitem', {name:'CI/CD 总览',exact:true})).toBeVisible()
   await expect(projectMenu.getByText('基础设施', { exact: true })).toBeVisible()
   await expect(projectMenu.getByRole('menuitem', { name: '容器与健康', exact: true })).toBeVisible()
@@ -284,6 +284,11 @@ test('exposes CI/CD explicitly and lets an Owner create an Organization template
     runtime_spec: { resources: { cpu_milli: 400, memory_bytes: 268435456 }, environment_keys: ['PORT'], ports: [] },
   } }
   await page.route(apps, route => route.fulfill({ json: route.request().method() === 'POST' ? app : { items: [app] } }))
+  await expect(dialog.getByText('Go 服务 · v1', { exact: true })).toBeVisible()
+  await dialog.evaluate(async node => {
+    const modal = node.closest('.ant-modal-root')
+    if (modal) await Promise.allSettled(modal.getAnimations({ subtree: true }).map(animation => animation.finished))
+  })
   await dialog.getByRole('textbox').fill('Example')
   const sent = page.waitForRequest(req => req.url().endsWith('/applications') && req.method() === 'POST')
   await dialog.getByRole('button', { name: /创.*建/ }).click()
@@ -797,7 +802,7 @@ test('keeps Ops execution read-only for a Viewer while preserving diagnostic evi
   const unexpected = await installAuthenticatedFixtures(page, { userRole: 'viewer', projectRole: 'viewer' })
   await page.goto('/ops-tools')
   await expect(page.getByRole('heading', { name: 'Ops 工具' })).toBeVisible()
-  await expect(page.locator('.app-menu').getByText('基础设施', { exact: true })).toHaveCount(0)
+  await expect(page.locator('.app-menu').getByText('主机', { exact: true })).toHaveCount(0)
   await page.getByRole('main').getByRole('combobox').nth(0).click()
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: 'Payments API' }).click()
 

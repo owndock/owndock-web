@@ -1,85 +1,75 @@
+![OwnDock — Build. Deploy. Observe.](docs/assets/banner.png)
+
 # OwnDock Web
 
-OwnDock Web is the browser console for OwnDock. It is a standalone React application that consumes the versioned OwnDock `/api/v1` contract.
+[English](README.md) · [简体中文](README_CN.md) · [Guides](https://github.com/owndock/owndock/blob/main/docs/README.md) · [Community RC](https://github.com/owndock/owndock-web/releases) · [Server](https://github.com/owndock/owndock)
 
-Product, architecture, API-coverage, and ChatGPT handoff documentation starts at [`docs/README.md`](docs/README.md). For a new conversation or engineer, use [`docs/CHATGPT_APP_CONTEXT.md`](docs/CHATGPT_APP_CONTEXT.md) as the self-contained context package.
+[![CI](https://github.com/owndock/owndock-web/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/owndock/owndock-web/actions/workflows/verify.yml)
+[![Release](https://github.com/owndock/owndock-web/actions/workflows/release.yml/badge.svg)](https://github.com/owndock/owndock-web/actions/workflows/release.yml)
 
-## Navigation
+The browser console for OwnDock. Follow a Git commit from build to deployment, inspect a service, and roll back from the same workspace.
 
-Use the star in the sidebar to pin or unpin the current menu item and open up to five recently visited sections. Shortcuts follow the selected project and respect your current permissions. The browser stores menu identifiers separately for each user and workspace.
+![Delivery overview](docs/assets/overview.png)
 
-## Requirements
+*Captured in the Web console with synthetic demo data.*
 
-- Node.js 22.12–24.x
-- npm 10+
-- OwnDock API on `http://127.0.0.1:8000` by default
+## Run locally
 
-## Development
+Use Node.js 22.12–24.x and npm 10+. Start the [API](https://github.com/owndock/owndock/blob/main/docs/engineering/development.md) on port 8000, then run
 
-```bash
+```sh
 npm ci
-npm run dev
+npm run dev -- --host 127.0.0.1
 ```
 
-Set `OWNDOCK_API_URL` to point the Vite proxy at another local API server. The browser still uses same-origin `/api/v1` requests.
+Open the URL printed by Vite. Allow that exact browser origin in the API configuration. See [development](docs/development.md) and [production deployment](docs/PRODUCTION_OPERATIONS.md).
 
-The OwnDock server validates browser origins before the proxied request reaches a handler. Its local configuration must therefore include the exact Vite origin:
+Choose a project when prompted. Use the star to pin a page and the sidebar footer to switch to icons. [Navigation guide](docs/INFORMATION_ARCHITECTURE.md)
 
-```yaml
-server:
-  http:
-    cors_allowed_origins:
-      - http://127.0.0.1:5173
+## Architecture
+
+```mermaid
+flowchart LR
+  UI[Web Console] --> API[OwnDock API]
+  Git[GitHub / GitLab] -->|Webhook| API
+  API --> DB[(MongoDB)]
+  API -->|Build job| Worker[Build Worker]
+  Git -->|Source| Worker
+  Worker -->|Push| Registry[OCI Registry]
+  API -->|Deploy| Agent[Host Agent]
+  Agent --> Docker[Docker Engine]
+  Registry -->|Image| Docker
+  Docker -.->|Telemetry| Obs[Prometheus / Loki]
+  API -->|Query| Obs
+  classDef control fill:#13375c,stroke:#4acfff,color:#fff
+  classDef runtime fill:#0b4049,stroke:#47dfc7,color:#fff
+  class UI,API,Worker control
+  class Agent,Docker,Obs runtime
 ```
 
-Do not replace this with a wildcard. Use the exact hostname and port opened in the browser; `localhost` and `127.0.0.1` are different origins.
+<details>
+<summary>Explore the console · 5 screenshots</summary>
 
-## Verification
+### CI/CD
 
-```bash
-npm run check
-npm run build
-npm run contract:check
-npm run test:e2e:hermetic
-npm run test:e2e:visual
-```
+![CI/CD](docs/assets/delivery.png)
 
-The production container is also a required gate:
+### Pipeline settings
 
-```bash
-docker build \
-  --build-arg VERSION=0.0.0-test \
-  --build-arg COMMIT=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
-  --build-arg BUILD_TIME=2026-10-03T00:00:00Z \
-  --tag owndock-web:test .
-npm run test:container
-```
+![Pipeline settings](docs/assets/pipeline.png)
 
-It uses digest-pinned Node and Nginx stages, runs Nginx as a non-root user, and exposes `/release.json` for immutable version/commit/OpenAPI identity and health checks. Protected SemVer tags build and sign the multi-architecture `ghcr.io/owndock/owndock-web` digest; stable tags additionally require the matching stable backend Release and its signed production-evidence assets.
+### Applications
 
-The checked-in API snapshot lives in `contracts/`. Run `npm run api:generate` after deliberately updating it, then update `contracts/manifest.json`. CI verifies both the SHA-256 checksum and byte-for-byte generated TypeScript output.
+![Applications](docs/assets/applications.png)
 
-With a bootstrapped OwnDock API running, the live browser smoke test creates a uniquely named Project and verifies server-side session revocation:
+### Monitoring
 
-```bash
-OWNDOCK_E2E_EMAIL='owner@example.com' \
-OWNDOCK_E2E_PASSWORD='your-local-test-password' \
-PLAYWRIGHT_CHANNEL='chrome' \
-npm run test:e2e:live
-```
+![Monitoring](docs/assets/monitoring.png)
 
-Omit `PLAYWRIGHT_CHANNEL` when using the Chromium binary installed by Playwright.
+### Diagnostics
 
-To validate a completely fresh installation against the adjacent OwnDock backend repository, Docker, Go, and all Playwright browser dependencies must be available:
+![Diagnostics](docs/assets/tools.png)
 
-```bash
-PLAYWRIGHT_CHANNEL='chrome' npm run test:e2e:disposable:stack
-```
+</details>
 
-The runner builds an isolated backend image, creates random temporary secrets, starts a private MongoDB Replica Set, uses independent random loopback ports, and destroys its containers, volumes, image tag, and secrets on exit. Set `OWNDOCK_BACKEND_DIR` when the backend is not at `$GOPATH/src/owndock`. Omit `PLAYWRIGHT_CHANNEL` in Linux CI. The cross-browser visual suite uses reviewed Linux baselines for Chromium, Firefox, and WebKit; update them only inside the matching official Playwright Linux image after intentional UI review.
-
-## Security
-
-The current backend uses an opaque Bearer session. The browser keeps it in `sessionStorage`, so it is cleared when the tab closes. Tokens, secret values, terminal payloads, and request bodies must never be logged or sent to client-side error monitoring.
-
-Production image/release identity, CSP, same-origin reverse proxy, WSS/SSE handling, cache policy, privacy-safe frontend observability, upgrade/rollback, and disaster recovery are documented in [`docs/PRODUCTION_OPERATIONS.md`](docs/PRODUCTION_OPERATIONS.md). Hardened Nginx main/server configurations are available under [`deploy/`](deploy/).
+[Web development](docs/development.md) · [API contract](contracts/README.md) · [Testing](docs/DELIVERY_ACCEPTANCE.md)
