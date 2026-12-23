@@ -965,14 +965,14 @@ test('pipeline editor limits automatic delivery to development and preserves the
   await dialog.locator('#release_runtime_spec_health_check_command').fill('/srv\ncheck')
   await dialog.getByText('添加部署目标').click()
   const choose = async (id: string, name: string) => {
-    await dialog.locator('#' + id).click({ force: true })
+    await dialog.locator('#' + id).press('ArrowDown')
     const options = page.locator('.ant-select-dropdown:visible .ant-select-item-option')
     await expect(options).toHaveText([name])
     await options.first().click()
   }
   await choose('automatic_deployments_0_environment_id', 'Development')
   await choose('automatic_deployments_0_runtime_target_id', 'Primary target')
-  await dialog.locator('#automatic_deployments_0_strategy').click({ force: true })
+  await dialog.locator('#automatic_deployments_0_strategy').press('ArrowDown')
   await page.locator('.ant-select-dropdown:visible').getByText('灰度发布', { exact: true }).click()
   const weights = dialog.getByPlaceholder('10,50')
   await weights.fill('25,10')
