@@ -162,7 +162,7 @@ for (const days of [undefined,1,7,14,30]) test('peer retention '+(days ?? 'legac
   await page.getByRole('button',{name:/\d\d:\d\d:\d\d –/}).click()
   if (days) {
     const option=page.getByRole('radio',{name:days+' 天',exact:true})
-    await option.check()
+    await page.getByText(days+' 天',{exact:true}).click()
     await expect(option).toBeChecked()
   } else {
     await expect(page.getByLabel('保留期限')).toHaveCount(0)

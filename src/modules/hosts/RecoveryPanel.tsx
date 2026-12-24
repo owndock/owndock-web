@@ -44,7 +44,7 @@ export function RecoveryPanel({info, source, english, busy, refresh}: {
             {allowed.length>1 && <Space wrap size={6}>
               <span>{english?'Retention':'保留期限'}</span>
               <Radio.Group aria-label={english?'Retention':'保留期限'} value={keep}
-                onChange={event=>setDays(event.target.value)} optionType="button" buttonStyle="solid"
+                onChange={event=>{const value=allowed.find(d=>d===event.target.value);if(value)setDays(value)}} optionType="button" buttonStyle="solid"
                 options={allowed.map(value=>({value,label:english?value+(value===1?' day':' days'):value+' 天'}))}/>
             </Space>}
             <Popconfirm title={english?'Create an isolated instance for '+keep+' day(s)?':'创建隔离恢复实例并保留 '+keep+' 天？'}
