@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Alert, Button, Card, DatePicker, Popconfirm, Select, Space, Table, Tag, Typography } from 'antd'
+import { Alert, Button, Card, DatePicker, Popconfirm, Radio, Select, Space, Table, Tag, Typography } from 'antd'
 import { useMutation } from '@tanstack/react-query'
 import dayjs from 'dayjs'
 import type { operations } from '../../shared/api/generated/schema'
@@ -18,7 +18,7 @@ export function RecoveryPanel({info, source, english, busy, refresh}: {
   const [extra,setExtra] = useState<Retention>(1)
   const [days,setDays] = useState<Retention>(1)
   const allowed = ([1,7,14,30] as const).filter(d=>info.recovery?.retention_days?.includes(d))
-  const keep = allowed.includes(days)?days:1
+  const keep = allowed.includes(days)?days:(allowed[0] ?? 1)
   const job = useMutation({
     mutationFn: async (body: Request) => {
       const response = await apiClient.POST('/api/v1/ops-center',{body})
@@ -41,8 +41,12 @@ export function RecoveryPanel({info, source, english, busy, refresh}: {
           <Space wrap>
             <DatePicker showTime format="YYYY-MM-DD HH:mm:ss" value={point ? dayjs.unix(point) : null}
               onChange={d=>setPoint(d?.unix())} placeholder={english?'Choose a recovery time':'选择恢复时间'} />
-            {allowed.length>1 && <Select aria-label={english?'Retention':'保留期限'} value={keep} onChange={setDays} style={{minWidth:128}}
-              options={allowed.map(value=>({value,label:english?'Keep '+value+' days':'保留 '+value+' 天'}))}/>}
+            {allowed.length>1 && <Space wrap size={6}>
+              <span>{english?'Retention':'保留期限'}</span>
+              <Radio.Group aria-label={english?'Retention':'保留期限'} value={keep}
+                onChange={event=>setDays(event.target.value)} optionType="button" buttonStyle="solid"
+                options={allowed.map(value=>({value,label:english?value+(value===1?' day':' days'):value+' 天'}))}/>
+            </Space>}
             <Popconfirm title={english?'Create an isolated instance for '+keep+' day(s)?':'创建隔离恢复实例并保留 '+keep+' 天？'}
               onConfirm={()=>selected && point && job.mutate({action:'db_replay',snapshot:selected.id,name:source,target:point,...(keep===1?{}:{retention_days:keep})})}>
               <Button type="primary" disabled={locked || !selected || instances.length>=3}>{english?'Create recovery instance':'创建恢复实例'}</Button>

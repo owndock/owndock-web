@@ -161,12 +161,14 @@ for (const days of [undefined,1,7,14,30]) test('peer retention '+(days ?? 'legac
   await page.locator('.ant-select-item-option').filter({hasText:'shop'}).first().click()
   await page.getByRole('button',{name:/\d\d:\d\d:\d\d –/}).click()
   if (days) {
-    await page.getByText('保留 1 天',{exact:true}).first().click()
-    await page.locator('.ant-select-item-option').filter({hasText:'保留 '+days+' 天'}).click()
+    const option=page.getByRole('radio',{name:days+' 天',exact:true})
+    await option.check()
+    await expect(option).toBeChecked()
   } else {
     await expect(page.getByLabel('保留期限')).toHaveCount(0)
   }
   await page.getByRole('button',{name:'创建恢复实例'}).click()
+  await expect(page.locator('.ant-popconfirm:visible')).toContainText('保留 '+(days ?? 1)+' 天')
   await page.locator('.ant-popconfirm .ant-btn-primary').click()
   await expect.poll(()=>submitted).toEqual([{name:'shop',action:'db_replay',snapshot:pin,target:now-450,...(days && days>1 ? {retention_days:days} : {})}])
 })
