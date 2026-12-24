@@ -191,3 +191,24 @@ test('owner renews a stopped instance using the displayed deadline',async ({page
   await page.locator('.ant-popconfirm .ant-btn-primary').click()
   await expect.poll(()=>sent).toEqual({action:'db_renew',name:'shop',snapshot:id,target:expires,retention_days:7})
 })
+
+test('owner sees upgrade admission failure and submits the pinned digest',async ({page})=>{
+  await installAuthenticatedFixtures(page)
+  const now=Math.floor(Date.now()/1000),digest='a'.repeat(64)
+  let sent:unknown
+  await page.route('**/api/v1/ops-center',route=>{
+    if(route.request().method()==='POST'){
+      sent=route.request().postDataJSON()
+      return route.fulfill({json:{accepted:true}})
+    }
+    return route.fulfill({json:{updated:now,probes:{},disks:{},next_backup:now,
+      jobs:[{action:'api_upgrade',snapshot:digest,started:now-120,state:'blocked_low_memory'}],
+      upgrade:{digest,state:'ready',updated:now}}})
+  })
+  await page.goto('/settings')
+  await expect(page.getByText('内存不足，未执行')).toBeVisible()
+  await page.getByRole('button',{name:'在线升级 API'}).click()
+  await page.locator('.ant-popconfirm .ant-btn-primary').click()
+  await expect.poll(()=>sent).toEqual({action:'api_upgrade',snapshot:digest})
+  await expect(page.getByText('等待执行',{exact:true})).toBeVisible()
+})

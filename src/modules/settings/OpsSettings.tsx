@@ -1,3 +1,4 @@
+import { admissionLabels } from '../hosts/DisasterRecovery'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Alert, Button, Card, Form, InputNumber, Popconfirm, Space, Switch, Tag } from 'antd'
 import { Link } from 'react-router-dom'
@@ -29,7 +30,7 @@ export function OpsSettings({english}:{english:boolean}) {
     onSettled:() => query.refetch(),
   })
   const upgrade=useMutation({
-    mutationFn:async (snapshot:string)=>{
+    mutationFn:async ({snapshot}:{snapshot:string; previous:number | undefined})=>{
       const {data}=await apiClient.POST('/api/v1/ops-center',{body:{action:'api_upgrade',snapshot}})
       if(!data?.accepted) throw new Error()
     },
@@ -38,6 +39,9 @@ export function OpsSettings({english}:{english:boolean}) {
   const policy=query.data?.settings
   const offline=query.data && query.dataUpdatedAt/1000-query.data.updated>90
   const info=query.data
+  const latest=info?.jobs.find(j=>j.action==='api_upgrade' && j.snapshot===info.upgrade?.digest)
+  const waiting=upgrade.isSuccess && upgrade.variables.snapshot===info?.upgrade?.digest && latest?.started===upgrade.variables.previous && query.dataUpdatedAt-upgrade.submittedAt<30000
+  const blocked=latest && admissionLabels(english)[latest.state]
   const labels:Record<string,string>=english ? {Build:'Build worker',Offsite:'Offsite backup'} : {Build:'构建节点',Registry:'镜像仓库',Disk:'磁盘',Offsite:'异地备份'}
   return <>
     <Card title={english ? 'Platform & versions' : '平台与版本'}>
@@ -49,11 +53,13 @@ export function OpsSettings({english}:{english:boolean}) {
       {info?.upgrade && <Space orientation="vertical" style={{display:'flex',marginTop:12}}>
         <span style={{overflowWrap:'anywhere'}}>SHA-256 · {info.upgrade.digest}</span>
         {info.upgrade.state==='ready' ? <Popconfirm title={english?'Upgrade the API? Agents will reconnect.':'确认升级 API？Agent 将自动重连。'}
-          onConfirm={()=>upgrade.mutate(info.upgrade!.digest)}>
-          <Button disabled={!!offline || upgrade.isPending || (upgrade.isSuccess && info.jobs[0]?.action!=='api_upgrade') || info.jobs.some(j=>j.state==='running')}>{english?'Upgrade API':'在线升级 API'}</Button>
+          onConfirm={()=>upgrade.mutate({snapshot:info.upgrade!.digest,previous:latest?.started})}>
+          <Button disabled={!!offline || upgrade.isPending || waiting || info.jobs.some(j=>j.state==='running')}>{english?'Upgrade API':'在线升级 API'}</Button>
         </Popconfirm> : <span>{info.upgrade.state==='ok'?(english?'Upgrade complete':'升级成功'):info.upgrade.state==='running'?(english?'Upgrading':'正在升级'):(english?'Check the handoff logs':'请检查升级记录和当前版本')}</span>}
         {upgrade.isError && <Alert type="error" title={english?'Submission failed':'升级提交失败，请刷新后重试'}/>}
-        {upgrade.isSuccess && info.upgrade.state==='ready' && <span>{english?'See Tasks for progress':'请在任务中心查看执行结果'}</span>}
+        {info.upgrade.state==='ready' && (waiting ? <span>{english?'Waiting for the worker':'等待执行'}</span> :
+          blocked ? <Alert type="warning" title={blocked}/> : null)}
+        <Link to="/tasks">{english?'View task history':'查看任务记录'}</Link>
       </Space>}
       {policy && info && <>
         <p>{english ? 'Component status' : '组件状态'}</p>
