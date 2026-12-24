@@ -1555,7 +1555,12 @@ test('two-node rollout checks physical host identity and preserves deployment or
     const input = select.getByRole('combobox')
     await expect(input).toHaveAttribute('aria-expanded', 'true')
     const list = await input.getAttribute('aria-controls')
-    await page.locator(`.ant-select-dropdown:has([id="${list}"]) .ant-select-item-option`).filter({ hasText: label }).click()
+    const option = page.locator(`.ant-select-dropdown:has([id="${list}"]) .ant-select-item-option`).filter({ hasText: label })
+    await expect(option).toBeVisible()
+    // Select the loaded row without racing the popup's opening animation.
+    await option.scrollIntoViewIfNeeded()
+    await option.click()
+    await expect(select).toContainText(label)
     await expect(input).toHaveAttribute('aria-expanded', 'false')
   }
   await choose(0, 'Staging QA')
