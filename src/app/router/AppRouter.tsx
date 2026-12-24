@@ -1,3 +1,4 @@
+import { opsPages } from '../../modules/hosts/opsNavigation'
 import { Button, Result, Spin } from 'antd'
 import { useTranslation } from 'react-i18next'
 import { createBrowserRouter, Navigate, RouterProvider, useRouteError } from 'react-router-dom'
@@ -165,14 +166,14 @@ const router = createBrowserRouter([
             },
             HydrateFallback: RouteLoadingPage,
           },
-          {
-            path: '/ops-center',
+          ...opsPages.map(page => ({
+            path: '/' + page.key,
             lazy: async () => {
               const { OpsCenterPage } = await import('../../modules/hosts/OpsCenterPage')
               return { Component: OpsCenterPage }
             },
             HydrateFallback: RouteLoadingPage,
-          },
+          })),
           {
             path: '/infrastructure',
             lazy: async () => {

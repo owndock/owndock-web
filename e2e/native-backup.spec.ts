@@ -17,7 +17,7 @@ test('owner selects database and restores only its pinned offsite snapshot', asy
       jobs: [{ action: 'db_backup', source: 'sales', engine: 'mysql', state: 'ok', snapshot, size: 2048, started: 1 }],
     } })
   })
-  await page.goto('/ops-center')
+  await page.goto('/backups')
   const card = page.locator('.ant-card').filter({ hasText: '搜索业务数据库' }).last()
   await card.locator('.ant-select').first().click()
   await page.keyboard.type('sales')
@@ -40,7 +40,7 @@ test('owner submits a daily UTC plan without credentials', async ({page}) => {
     }
     await route.fulfill({json:{updated:Math.ceil(await page.evaluate(() => Date.now())/1000),probes:{'Offsite backup':0},disks:{},jobs:[],next_backup:1}})
   })
-  await page.goto('/ops-center')
+  await page.goto('/backups')
   await page.getByRole('button',{name:'登记数据库'}).click()
   const dialog=page.getByRole('dialog')
   await dialog.locator('#name').fill('billing')
@@ -70,7 +70,7 @@ test('restore a covered timestamp and manage only its isolated instance',async (
       recovery:{windows:[{...item,id:pin,start:now-600,end:now-300}],
         instances:[{...item,id:instance,state:'running',target:now-450}]}}})
   })
-  await page.goto('/ops-center')
+  await page.goto('/backups')
   await page.locator('.ant-card').filter({hasText:'搜索业务数据库'}).last().locator('.ant-select').first().click()
   await page.locator('.ant-select-item-option').filter({hasText:'shop'}).first().click()
   const create=page.getByRole('button',{name:'创建恢复实例'})
@@ -154,7 +154,7 @@ for (const days of [undefined,1,7,14,30]) test('peer retention '+(days ?? 'legac
       recovery:{retention_days:days ? [1,7,14,30] : undefined,windows:[{...db,id:pin,start:now-600,end:now-300}],
         instances:[{...db,id,state:'exited',target:now-450}]}}})
   })
-  await page.goto('/ops-center')
+  await page.goto('/backups')
   await expect(page.getByText('备用节点',{exact:true})).toBeVisible()
   await expect(page.getByText('24 小时内到期')).toBeVisible()
   await page.locator('.ant-card').filter({hasText:'搜索业务数据库'}).last().locator('.ant-select').first().click()
@@ -186,7 +186,7 @@ test('owner renews a stopped instance using the displayed deadline',async ({page
       recovery:{renewable:true,retention_days:[1,7,14,30],windows:[],instances:[
         {id,expires,source:'shop',engine:'mysql',state:'exited',target:now-60,node:'peer'}]}}})
   })
-  await page.goto('/ops-center')
+  await page.goto('/backups')
   await page.getByRole('button',{name:/续 *期/}).click()
   await page.getByText('延长 1 天',{exact:true}).click()
   await page.locator('.ant-select-item-option').filter({hasText:'延长 7 天'}).click()
@@ -240,6 +240,10 @@ test('overview separates single-node traffic from confirmed dual-node health', a
     ] },
   } }))
   await page.goto('/overview')
+  await expect(page.locator('.od-route')).toHaveCount(2)
+  await expect(page.getByRole('link', { name:/管理全部入口/ })).toHaveAttribute('href','/traffic')
+  await expect(page.locator('.od-route').first()).toContainText('对端 · 不可用')
+  await expect(page.locator('.od-route a').first()).toHaveAttribute('href','/monitoring/services/application-1?project_id=project-1&environment_id=environment-1')
   await expect(page.getByText('双节点就绪 · 1 / 2')).toBeVisible()
   await expect(page.getByText('对端 · 不可用')).toBeVisible()
   await expect(page.getByRole('link', { name: '查看灾备' })).toHaveAttribute('href', '/ops-center')

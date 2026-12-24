@@ -4,7 +4,7 @@ import { installAuthenticatedFixtures } from './hermetic-fixtures'
 import { capturePageDiagnostics } from './page-diagnostics'
 
 const surfaces = [
-  { name: 'overview', path: '/overview', heading: '交付总览' },
+  { name: 'overview', path: '/overview', heading: '运行总览' },
   { name: 'ops-tools', path: '/ops-tools', heading: '诊断工具' },
   { name: 'monitoring', path: '/monitoring', heading: '监控' },
   { name: 'service-overview', path: '/monitoring/services/application-1?project_id=project-1&range=1h', heading: 'Payments API' },

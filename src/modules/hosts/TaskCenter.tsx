@@ -181,7 +181,7 @@ export function TaskCenter() {
           </Popconfirm>}
         {retry.isError && <Alert type="error" title={english ? 'Request failed. Check running tasks.' : '提交失败，请检查正在执行的任务。'} />}
         {retry.isSuccess && <Alert type="success" title={english ? 'Submitted' : '已提交'} />}
-        <Link to="/ops-center">{english ? 'Open operations center' : '打开运维中心'}</Link>
+        <Link to={['placement','migrate','traffic'].includes(task.kind) ? '/traffic' : task.kind === 'api_upgrade' ? '/ops-center' : '/backups'}>{english ? 'Manage task resources' : '管理相关资源'}</Link>
       </Space>}
     </Drawer>
   </div>

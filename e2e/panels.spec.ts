@@ -252,3 +252,15 @@ test('dual-node health distinguishes peer failure from verified backup', async (
   await expect(page.getByText('right · 备份校验 · 正常')).toBeVisible()
   await expect(page.getByText('pair/link/left')).toHaveCount(0)
 })
+
+test('operations pages keep backup actions separate from traffic and recovery', async ({page}) => {
+  await installAuthenticatedFixtures(page)
+  await page.goto('/ops-center')
+  const nav = page.locator('.od-view-nav')
+  await nav.getByText('流量与负载均衡').click()
+  await expect(page).toHaveURL(/\/traffic$/)
+  await expect(page.getByText('平台健康',{exact:true})).toHaveCount(0)
+  await nav.getByText('备份与恢复').click()
+  await expect(page).toHaveURL(/\/backups$/)
+  await expect(nav.locator('[aria-current="page"]')).toHaveText('备份与恢复')
+})

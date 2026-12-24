@@ -1,11 +1,13 @@
 import '../../design-system/business.css'
+import '../../design-system/console21.css'
+import { opsPages } from '../../modules/hosts/opsNavigation'
 import { ProjectPicker } from './ProjectPicker'
 import { useSelectedResource } from '../../shared/ui/resourcePages'
 import { DeploymentNotifications } from "../../modules/projects/DeploymentNotifications"
 import { useQuery } from '@tanstack/react-query'
 import { Button, Dropdown, Layout, Menu, Modal, Result, Space, Spin, Typography } from 'antd'
 import {
-  PanelLeftClose, PanelLeftOpen, Star, SquareTerminal, ListChecks, DatabaseBackup, Container, Activity, AppWindow, BellRing, Boxes, ChevronDown, FileText, FolderKanban, Gauge, GitBranch, Hammer, HardDrive,
+  Network, ShieldPlus, PanelLeftClose, PanelLeftOpen, Star, SquareTerminal, ListChecks, DatabaseBackup, Container, Activity, AppWindow, BellRing, Boxes, ChevronDown, FileText, FolderKanban, Gauge, GitBranch, Hammer, HardDrive,
   KeyRound, Layers3, LayoutDashboard, Library, LogOut, PackageCheck, Rocket, ScrollText, Server, Settings, ShieldCheck, Tags, Target, Users, Workflow, Wrench,
 } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
@@ -95,9 +97,10 @@ function WorkspaceShell({ scope }: { scope: string }) {
     group(t('nav.workspace'), [
       link('organization-overview', LayoutDashboard, t('nav.overview'), '/overview'),
       link('projects', FolderKanban, t('nav.projects')),
+      ...(admin ? [link('tasks', ListChecks, english ? 'Background tasks' : '任务中心')] : []),
       local('project-overview', Boxes, t('nav.projectOverview')),
     ]),
-    group(english ? 'Application center' : '应用中心', [
+    group(english ? 'Applications' : '应用管理', [
       local('applications', AppWindow, t('nav.applications')),
       local('releases', Tags, t('nav.releases')),
       local('deployments', Rocket, t('nav.deployments')),
@@ -118,7 +121,7 @@ function WorkspaceShell({ scope }: { scope: string }) {
       ...(infra ? [link('managed-hosts', HardDrive, t('nav.hosts')),link('infrastructure', Layers3, english ? 'Storage & networks' : '存储与网络')] : []),
 
     ]),
-    group(english ? 'Monitoring & alerts' : '监控与告警', [
+    group(english ? 'Observability' : '可观测性', [
       link('monitoring', Gauge, t('nav.monitoring')),
       link('logs', FileText, t('nav.logs')),
       link('traces', Activity, t('nav.traces')),
@@ -126,10 +129,9 @@ function WorkspaceShell({ scope }: { scope: string }) {
       link('slos', Target, t('nav.slos')),
     ]),
     group(english ? 'Operations' : '运维中心', [
-      ...(admin ? [link('tasks', ListChecks, english ? 'Background tasks' : '任务中心')] : []),
       link('ops-tools', Wrench, t('nav.opsTools')),
       link('terminal', SquareTerminal, t('nav.terminal')),
-      ...(admin ? [link('ops-center', DatabaseBackup, english ? 'Disaster recovery' : '灾备中心')] : []),
+      ...(admin ? opsPages.map(page => link(page.key, page.key === 'traffic' ? Network : page.key === 'backups' ? DatabaseBackup : ShieldPlus, english ? page.en : page.zh)) : []),
     ]),
     ...(projectId ? [group(t('nav.projectManagement'), [
       local('project-members', Users, t('nav.projectMembers')),

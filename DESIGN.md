@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: OwnDock Console
-description: 自托管应用交付与运维控制台 UI 2.0
+description: 自托管应用交付与运维控制台 UI 2.1
 colors:
   dark:
     canvas: "#090E1A"

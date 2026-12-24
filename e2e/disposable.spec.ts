@@ -167,8 +167,15 @@ async function ingestApplicationMetrics(
 test('fresh installation covers bootstrap, core resources, session revocation, and Viewer boundaries', async ({ page, request }) => {
   test.setTimeout(90_000)
   const failedAPIResponses: string[] = []
+  // This stack has no operations worker. Only the two owner visits probe it.
+  let ownerSession = true
+  let deniedProbes = 0
   page.on('response', (response) => {
     const path = new URL(response.url()).pathname
+    if (ownerSession && path === '/api/v1/ops-center' && response.request().method() === 'GET' && response.status() === 403) {
+      deniedProbes++
+      return
+    }
     if (path === '/api/v1/auth/me' && response.status() === 401) return
     if (path.startsWith('/api/v1/') && response.status() >= 400) {
       failedAPIResponses.push(`${response.request().method()} ${path} ${response.status()}`)
@@ -184,7 +191,7 @@ test('fresh installation covers bootstrap, core resources, session revocation, a
   await page.getByLabel('Bootstrap Token').fill(bootstrapToken ?? '')
   await page.getByRole('button', { name: '创建 Owner', exact: true }).click()
   await expect(page).toHaveURL(/\/overview$/)
-  await expect(page.getByRole('heading', { name: '交付总览' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '运行总览' })).toBeVisible()
 
   await page.getByRole('menuitem', { name: '项目', exact: true }).click()
   await page.getByRole('button', { name: '创建项目', exact: true }).click()
@@ -389,6 +396,7 @@ test('fresh installation covers bootstrap, core resources, session revocation, a
 
   const ownerToken = await currentToken(page)
   expect(ownerToken).not.toBe('')
+  ownerSession = false
   const viewerInvitationToken = await createViewerInvitation(request, ownerToken)
   await page.evaluate(() => sessionStorage.removeItem('owndock.session.v1'))
   await page.goto(`/accept-invitation#token=${encodeURIComponent(viewerInvitationToken)}`)
@@ -433,6 +441,7 @@ test('fresh installation covers bootstrap, core resources, session revocation, a
   await page.getByRole('menuitem', { name: 'Projects', exact: true }).click()
   await expect(page.getByText('Disposable Web Project', { exact: true })).toBeVisible()
 
+  ownerSession = true
   await replaceBrowserLogin(page, ownerEmail, rotatedOwnerPassword)
   // Exercise the actual dropdown against MongoDB, outside the default 30 rows.
   const ownerHeaders = { Authorization: `Bearer ${await currentToken(page)}` }
@@ -469,6 +478,7 @@ test('fresh installation covers bootstrap, core resources, session revocation, a
   const revokedProjectAccess = await request.get(`/api/v1/projects/${projectId}`, { headers: { Authorization: `Bearer ${viewerToken}` } })
   expect([403, 404]).toContain(revokedProjectAccess.status())
 
+  ownerSession = false
   await replaceBrowserLogin(page, viewerEmail, viewerPassword)
   const viewerRevokedSession = await currentToken(page)
   const viewerLogout = await request.post('/api/v1/auth/logout', { headers: { Authorization: `Bearer ${viewerRevokedSession}` } })
@@ -483,5 +493,6 @@ test('fresh installation covers bootstrap, core resources, session revocation, a
   await page.goto('/settings')
   await expect(page.getByText('只有组织 Owner 可以查看或修改主机终端策略。', { exact: true })).toBeVisible()
 
+  expect(deniedProbes).toBe(2)
   expect(failedAPIResponses).toEqual([])
 })

@@ -133,8 +133,26 @@ export function BuildConfigurations({ projectId }: { projectId: string }) {
       title={(english ? 'Pipeline template · ' : '流水线模板 · ') + pipelineTemplate.name}
       description={english ? 'Select an application and create a configuration to use these stages.' : '选择应用后点击「创建配置」，即可带入模板阶段。'}
       action={<Button onClick={() => setSearchParam(search, setSearch, 'pipeline_template', '')}>{english ? 'Clear' : '取消选择'}</Button>} />}
-    <Table<BuildConfiguration> className="delivery-table" scroll={{ x: 1180 }} rowKey="id" pagination={false} dataSource={query.data ?? []} locale={{ emptyText: applicationId ? (english ? 'No Build Configurations' : '暂无构建配置') : (english ? 'Select an Application' : '请选择应用') }} columns={[
-    { title: english ? 'Name' : '名称', dataIndex: 'name', render: (value: string, item) => <Button type="link" onClick={() => selectConfiguration(item.id)}>{value}</Button> }, { title: english ? 'Version' : '版本', dataIndex: 'version' }, { title: english ? 'Repository' : '仓库', dataIndex: 'source_repository_id', render: (value: string) => resourceName(repositories.data, value, english ? 'Repository unavailable' : '仓库信息不可用') }, { title: english ? 'Image repository' : '镜像仓库', dataIndex: 'image_repository', width: 200 }, { title: english ? 'Platform' : '平台', dataIndex: 'target_platform', render: (value: string) => <Tag>{value}</Tag> }, { title: english ? 'Allowed refs' : '允许的 ref', dataIndex: 'allowed_refs', render: (value: string[]) => value.join(', ') }, { title: english ? 'Updated' : '更新时间', dataIndex: 'updated_at', render: dateTime }, { title: '', render: (_, item) => <Space>{access.canDevelop && (access.canMaintain || (!item.schedule && !item.automatic_deployments.some(rule => rule.bindings))) && <Button size="small" onClick={() => beginEdit(item)}>{english ? 'Edit' : '编辑'}</Button>}{access.canMaintain && <Button size="small" onClick={() => setAutomationConfiguration(item)}>{english ? 'Automation' : '自动化'}</Button>}</Space> },
+    <Table<BuildConfiguration> className="delivery-table od-pipelines" scroll={{ x: 740 }} rowKey="id" pagination={false} dataSource={query.data ?? []} locale={{ emptyText: applicationId ? (english ? 'No Build Configurations' : '暂无构建配置') : (english ? 'Select an Application' : '请选择应用') }} columns={[
+    { title: english ? 'Pipeline' : '流水线', dataIndex: 'name', width: 162, render: (value: string, item) => <>
+      <Button type="link" onClick={() => selectConfiguration(item.id)}>{value}</Button>
+      <div><Typography.Text type="secondary">v{item.version} · {dateTime(item.updated_at)}</Typography.Text></div>
+    </> },
+    { title: english ? 'Repository' : '仓库', dataIndex: 'source_repository_id', width: 136,
+      render: (value: string) => resourceName(repositories.data, value, english ? 'Repository unavailable' : '仓库信息不可用') },
+    { title: english ? 'Delivery path' : '交付流程', render: (_, item) => <>
+      <div className="od-path">
+        <span>Git</span>
+        {item.pipeline?.approval && <span>{english ? 'Approval' : '审批'}</span>}
+        {item.pipeline?.checks.map(name => <span key={name}>{item.pipeline?.rules?.[name]?.parallel && '∥ '}{name}</span>)}
+        <span>{english ? 'Build' : '构建'}</span>
+        <span>{english ? 'Push' : '推送'}</span>
+        {item.automatic_deployments.length > 0 && <span>{english ? 'Deploy' : '部署'} × {item.automatic_deployments.length}</span>}
+      </div>
+      <div>{item.allowed_refs.join(', ')} · {item.target_platform}</div>
+      <Typography.Text type="secondary">{item.image_repository}</Typography.Text>
+    </> },
+    { title: '', width: 196, render: (_, item) => <Space wrap>{access.canDevelop && (access.canMaintain || (!item.schedule && !item.automatic_deployments.some(rule => rule.bindings))) && <Button size="small" onClick={() => beginEdit(item)}>{english ? 'Edit' : '编辑'}</Button>}{access.canMaintain && <Button size="small" onClick={() => setAutomationConfiguration(item)}>{english ? 'Automation' : '自动化'}</Button>}</Space> },
   ]} /><Drawer title={english ? 'Build Configuration details' : '构建配置详情'} open={Boolean(selectedConfigurationId)} size={600} destroyOnHidden onClose={() => selectConfiguration()}>{selectedConfiguration.isError ? <Alert type="error" showIcon title={selectedConfiguration.error.message} /> : selectedConfiguration.data ? <><Descriptions column={1} items={[
     { key: 'id', label: 'ID', children: <Typography.Text code copyable>{selectedConfiguration.data.id}</Typography.Text> }, { key: 'name', label: english ? 'Name' : '名称', children: selectedConfiguration.data.name }, { key: 'version', label: english ? 'Version' : '版本', children: selectedConfiguration.data.version }, { key: 'repository', label: english ? 'Source Repository' : '源码仓库', children: resourceName(repositories.data, selectedConfiguration.data.source_repository_id, english ? 'Repository unavailable' : '仓库信息不可用') }, { key: 'dockerfile', label: 'Dockerfile', children: selectedConfiguration.data.dockerfile_path }, { key: 'context', label: english ? 'Build context' : '构建上下文', children: selectedConfiguration.data.context_path }, { key: 'refs', label: english ? 'Allowed refs' : '允许构建的分支或标签', children: selectedConfiguration.data.allowed_refs.join(', ') }, { key: 'image', label: english ? 'Image repository' : '镜像仓库', children: selectedConfiguration.data.image_repository }, { key: 'platform', label: english ? 'Platform' : '平台', children: <Tag>{selectedConfiguration.data.target_platform}</Tag> }, { key: 'limits', label: english ? 'Limits' : '限制', children: `${selectedConfiguration.data.timeout_seconds}s · ${selectedConfiguration.data.max_concurrency}×` }, { key: 'updated', label: english ? 'Updated' : '更新时间', children: dateTime(selectedConfiguration.data.updated_at) },
   ]} />

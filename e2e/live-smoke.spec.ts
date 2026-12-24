@@ -19,10 +19,10 @@ async function loginAs(page: Page, loginEmail: string, loginPassword: string) {
   await page.getByLabel('密码').fill(loginPassword)
   await page.getByRole('button', { name: '登录', exact: true }).click()
   await expect(page).toHaveURL(/\/overview$/)
-  if (await page.getByRole('heading', { name: 'Delivery overview' }).isVisible().catch(() => false)) {
+  if (await page.getByRole('heading', { name: 'Operations overview' }).isVisible().catch(() => false)) {
     await page.getByRole('combobox', { name: /Language|界面语言/ }).click()
     await page.locator('.ant-select-dropdown:visible').getByText('中文', { exact: true }).click()
-    await expect(page.getByRole('heading', { name: '交付总览' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '运行总览' })).toBeVisible()
   }
 }
 
@@ -68,7 +68,7 @@ test('creates a Project and loads its real overview resources', async ({ page })
   })
 
   await login(page)
-  await expect(page.getByRole('heading', { name: '交付总览' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '运行总览' })).toBeVisible()
   await page.getByRole('menuitem', { name: '项目', exact: true }).click()
   await expect(page).toHaveURL(/\/projects$/)
   await page.getByRole('button', { name: '创建项目', exact: true }).click()
@@ -158,9 +158,9 @@ test('switches the interface language and preserves it across reloads', async ({
   await page.getByLabel('界面语言').click()
   await page.locator('.ant-select-dropdown:visible').getByText('English', { exact: true }).click()
 
-  await expect(page.getByRole('heading', { name: 'Delivery overview' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Operations overview' })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Projects', exact: true })).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Delivery overview' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Operations overview' })).toBeVisible()
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('owndock.locale'))).toBe('en-US')
 })

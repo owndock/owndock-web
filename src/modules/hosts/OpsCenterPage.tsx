@@ -1,3 +1,5 @@
+import { NavLink, useLocation } from 'react-router-dom'
+import { opsPages } from './opsNavigation'
 import { DrillHistory, splitDrills } from './DrillHistory'
 import { DisasterRecovery, admissionLabels } from './DisasterRecovery'
 import { RecoveryPanel } from './RecoveryPanel'
@@ -12,6 +14,8 @@ import { apiClient } from '../../shared/api/client'
 import { useAuth } from '../identity/AuthContext'
 
 export function OpsCenterPage() {
+  const { pathname } = useLocation()
+  const page = opsPages.find(item => pathname === '/' + item.key) ?? opsPages[0]
   const { user } = useAuth()
   const { i18n } = useTranslation()
   const english = i18n.resolvedLanguage === 'en-US'
@@ -63,7 +67,7 @@ export function OpsCenterPage() {
   const fleet=query.data?.placement
   const locked=placement.isPending || (placement.isSuccess && placement.submittedAt>(fleet?.updated??0)*1000)
   const info = query.data && splitDrills(query.data)
-  if (user?.role !== 'owner' || query.isError) return <Alert type="warning" title={english ? 'Backup service unavailable or access denied.' : '备份服务未启用或你没有权限。'} />
+  if (user?.role !== 'owner' || query.isError) return <Alert type="warning" title={english ? 'Operations unavailable or access denied.' : '运维服务未启用或你没有权限。'} />
   if (!info) return <Card loading />
   const pair = Object.entries(info.probes).filter(([name]) => name.startsWith('pair/'))
   const pairLabels: Record<string, string> = {
@@ -84,11 +88,18 @@ export function OpsCenterPage() {
   const states: Record<string,string> = english ? {} : { running: '执行中', ok: '成功', interrupted: '中断', failed: '失败', expired: '已过期' }
   Object.assign(states,admissionLabels(english))
   return <Space className="operations-center" orientation="vertical" size="large" style={{ width: '100%' }}>
-    <Typography.Title level={2}>{english ? 'Disaster recovery' : '灾备中心'}</Typography.Title>
+
+    <header className="page-heading">
+      <Typography.Title level={2}>{english ? page.en : page.zh}</Typography.Title>
+      <Button loading={query.isFetching} onClick={() => void query.refetch()}>{english ? 'Refresh' : '刷新'}</Button>
+    </header>
+    <nav className="od-view-nav" aria-label={english ? 'Operations pages' : '运维页面'}>
+      {opsPages.map(item => <NavLink key={item.key} to={'/' + item.key}>{english ? item.en : item.zh}</NavLink>)}
+    </nav>
+    {stale && <Alert type="error" title={english ? 'Worker offline. Showing last results.' : '监控任务已离线，以下为上次检查结果。'} />}
+    {page.key === 'ops-center' && <>
     {'Memory reserve' in info.probes && <DisasterRecovery info={info} english={english} stale={stale} />}
     {Boolean(info.drills?.length) && <DrillHistory info={info} english={english} />}
-    {info.pairs && <PairRoutes alternate={!stale && info.probes['Alternate ingress']===0} catalog={info.pairs} english={english} stale={stale || query.dataUpdatedAt / 1000 - info.pairs.updated > 45} refresh={() => void query.refetch()} />}
-    {stale && <Alert type="error" title={english ? 'Worker offline. Showing last results.' : '监控任务已离线，以下为上次检查结果。'} />}
     <Card title={english ? 'Platform health' : '平台健康'} extra={date(info.updated)}>
       <Space wrap>{Object.entries(info.probes).filter(([name]) => !name.startsWith("Disk ·") && !name.startsWith("pair/")).map(([name, n]) =>
         <Tag key={name} color={!n ? 'green' : n < 3 ? 'orange' : 'red'}>{probeNames[name] ?? name} · {n ? (english ? 'Failed' : '异常') : (english ? 'Healthy' : '正常')}</Tag>)}</Space>
@@ -103,19 +114,18 @@ export function OpsCenterPage() {
         </Tag>
       })}</Space>
     </Card>}
-    {!info.settings && <Card title={english ? 'Service migrations' : '服务迁移'}>
-      {info.migration_plan && <Space wrap>
-        <Typography.Text strong>{info.migration_plan} · {direction(info.migration_source)}</Typography.Text>
-        <Popconfirm title={english ? 'Stop the source and copy all volumes?' : '确认停止源服务并迁移全部存储卷？'}
-          onConfirm={() => move.mutate(info.migration_plan ?? "")}>
-          <Button disabled={stale || move.isPending || !!info.moving}>{info.moving ? (english ? 'Migrating' : '迁移中') : (english ? 'Start migration' : '开始迁移')}</Button>
-        </Popconfirm>
-      </Space>}
-      {move.isError && <Alert type="error" title={english ? 'Request failed. Check current tasks.' : '提交失败，请检查当前任务。'} />}
-      {!info.migration_plan && !info.migrations?.length && <Typography.Text>{english ? 'No approved migration plans' : '暂无已配置的迁移方案'}</Typography.Text>}
-      {info.migrations?.map(row => <p key={row.id}>{date(row.time)} · {row.name} · {direction(row.src)} · <Tag>{moveLabels[row.state] ?? row.state}</Tag>
-        {row.total > 0 && <span>{english ? 'Volumes' : '存储卷'} {row.completed}/{row.total}</span>}</p>)}
-    </Card>}
+    <Card title={english ? 'Disk usage' : '磁盘使用率'} extra={english ? 'Alert at '+(info.settings?.disk_threshold ?? 85)+'%' : '达到 '+(info.settings?.disk_threshold ?? 85)+'% 时告警'}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 24 }}>
+        {Object.entries(info.disks ?? {}).map(([name, percent]) =>
+          <div key={name}>{english ? name : name === 'Local disk' ? '本机磁盘' : name === 'Aliyun' ? '阿里云备份盘' : name === 'BuildKit' ? '构建临时盘' : name}
+            {percent < 0 ? <Tag color="red">{english ? 'Unavailable' : '无法读取'}</Tag> :
+              <Progress percent={percent} strokeColor={percent >= (info.settings?.disk_threshold ?? 85) ? '#ef4444' : '#149b87'} format={v => v + '%'} />}
+          </div>)}
+      </div>
+    </Card>
+    </>}
+    {page.key === 'traffic' && <>
+    {info.pairs && <PairRoutes alternate={!stale && info.probes['Alternate ingress']===0} catalog={info.pairs} english={english} stale={stale || query.dataUpdatedAt / 1000 - info.pairs.updated > 45} refresh={() => void query.refetch()} />}
     {info.traffic?.map(route => <Card key={route.key} title={english ? 'Traffic distribution' : '流量调度'} extra={date(route.updated)}>
       <Typography.Text strong>{route.name} · 127.0.0.1:{route.port}</Typography.Text>
       <p>{english ? 'Local / Aliyun target weights' : '本地与阿里云的目标权重'} · {route.percent}% / {100-route.percent}%</p>
@@ -153,15 +163,22 @@ export function OpsCenterPage() {
         {(fleet.state==='degraded'||placement.isError||query.dataUpdatedAt/1000-fleet.updated>90)&&<Alert type="warning" title={english?'Check scheduler and node connectivity.':'请检查调度任务和节点连接。'}/>}
       </Space>
     </Card>}
-    <Card title={english ? 'Disk usage' : '磁盘使用率'} extra={english ? 'Alert at '+(info.settings?.disk_threshold ?? 85)+'%' : '达到 '+(info.settings?.disk_threshold ?? 85)+'% 时告警'}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 24 }}>
-        {Object.entries(info.disks ?? {}).map(([name, percent]) =>
-          <div key={name}>{english ? name : name === 'Local disk' ? '本机磁盘' : name === 'Aliyun' ? '阿里云备份盘' : name === 'BuildKit' ? '构建临时盘' : name}
-            {percent < 0 ? <Tag color="red">{english ? 'Unavailable' : '无法读取'}</Tag> :
-              <Progress percent={percent} strokeColor={percent >= (info.settings?.disk_threshold ?? 85) ? '#ef4444' : '#149b87'} format={v => v + '%'} />}
-          </div>)}
-      </div>
-    </Card>
+    {!info.settings && <Card title={english ? 'Service migrations' : '服务迁移'}>
+      {info.migration_plan && <Space wrap>
+        <Typography.Text strong>{info.migration_plan} · {direction(info.migration_source)}</Typography.Text>
+        <Popconfirm title={english ? 'Stop the source and copy all volumes?' : '确认停止源服务并迁移全部存储卷？'}
+          onConfirm={() => move.mutate(info.migration_plan ?? "")}>
+          <Button disabled={stale || move.isPending || !!info.moving}>{info.moving ? (english ? 'Migrating' : '迁移中') : (english ? 'Start migration' : '开始迁移')}</Button>
+        </Popconfirm>
+      </Space>}
+      {move.isError && <Alert type="error" title={english ? 'Request failed. Check current tasks.' : '提交失败，请检查当前任务。'} />}
+      {!info.migration_plan && !info.migrations?.length && <Typography.Text>{english ? 'No approved migration plans' : '暂无已配置的迁移方案'}</Typography.Text>}
+      {info.migrations?.map(row => <p key={row.id}>{date(row.time)} · {row.name} · {direction(row.src)} · <Tag>{moveLabels[row.state] ?? row.state}</Tag>
+        {row.total > 0 && <span>{english ? 'Volumes' : '存储卷'} {row.completed}/{row.total}</span>}</p>)}
+    </Card>}
+      {!info.pairs && !info.traffic?.length && !fleet && <Alert type="info" title={english ? 'Deploy the same application environment to two hosts to configure traffic.' : '将同一应用环境部署到两台主机后，即可配置流量。'} />}
+    </>}
+    {page.key === 'backups' && <>
     {(cloudBackup || entries.length > 0) && <Card title={english ? 'Application databases' : '业务数据库'}>
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
         <Space wrap>
@@ -217,5 +234,6 @@ export function OpsCenterPage() {
           </Popconfirm> : r.records ? r.records + (english ? ' records' : ' 条记录') : '—' },
       ]} />
     </Card>
+    </>}
   </Space>
 }

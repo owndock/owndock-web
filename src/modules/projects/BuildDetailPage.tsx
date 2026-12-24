@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Card, Descriptions, Empty, Input, Space, Steps, Tag, Typography } from 'antd'
+import { App, Button, Card, Descriptions, Empty, Input, Space, Tag, Typography } from 'antd'
 import { Select } from '../../shared/ui/Select'
 import { ArrowLeft, RefreshCw } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -95,12 +95,22 @@ export function BuildDetailPage() {
   const item = build.data
   const canOperate = access.canDevelop
   const active = item && ['queued', 'checking_out', 'building', 'pushing'].includes(item.status)
-  function selectStage(index: number) {
-    const checks = item?.configuration_snapshot.pipeline?.checks ?? []
-    const names = ['system','checkout',...checks.map(name => 'check:'+name),'build','push','release']
-    setStage(names[index])
+  const pipeline = item?.configuration_snapshot.pipeline
+  const steps = item ? pipelineStages(item.status, item.failure_category, item.configuration_snapshot.automatic_deployments?.length ?? 0, linked.map(d => d.status), english, item.configuration_snapshot.pipeline?.checks, entries.filter(e => e.stage === 'check').map(e => e.message)) : []
+  const buildIndex = steps.length - (item?.configuration_snapshot.automatic_deployments?.length ? 3 : 2)
+  const keys = ['system', 'checkout', ...(pipeline?.checks ?? []).map(name => 'check:' + name)]
+  // A check summary can precede the build until individual log records arrive.
+  while (keys.length < buildIndex) keys.push('check')
+  keys.push('build', 'push', 'release')
+  const labels = {
+    wait: english ? 'Waiting' : '等待中', process: english ? 'Running' : '进行中',
+    finish: english ? 'Completed' : '已完成', error: english ? 'Failed' : '失败',
+  }
+  function selectStage(key: string) {
+    setStage(key)
     setKeyword('')
-    document.getElementById(index === checks.length+4 ? 'delivery-runs' : 'pipeline-logs')?.scrollIntoView({block:'start'})
+    const destination = key === 'release' && automatic ? 'delivery-runs' : 'pipeline-logs'
+    document.getElementById(destination)?.scrollIntoView({block:'start'})
   }
   return <div className="page-stack build-detail"><header className="page-heading"><div><Button type="link" icon={<ArrowLeft size={15} />} onClick={() => void navigate(`/projects/${projectId}/builds${search}`)}>{english ? 'Builds' : '构建'}</Button><p className="page-kicker">{english ? 'Build details' : '构建详情'}</p><Typography.Title>{buildId.slice(0, 16)}</Typography.Title><Typography.Paragraph type="secondary">{english ? 'View build settings, source revision, and logs.' : '查看构建设置、代码版本和日志。'}</Typography.Paragraph></div><Space><Button icon={<RefreshCw size={15} />} loading={build.isFetching || logs.isFetching} onClick={() => void Promise.all([build.refetch(), logs.refetch(), ...(automatic ? [deployments.refetch()] : [])])}>{english ? 'Refresh' : '刷新'}</Button>{canOperate && active && <Button danger loading={cancel.isPending} onClick={() => modal.confirm({ title: english ? 'Cancel this Build?' : '取消此构建？', content: english ? 'The build will stop and clean up.' : '构建会停止并清理现场。', okButtonProps: { danger: true }, onOk: async () => { await cancel.mutateAsync() } })}>{english ? 'Cancel' : '取消'}</Button>}{canOperate && item?.status === 'failed' && <Button type="primary" loading={retry.isPending} onClick={() => modal.confirm({ title: english ? 'Retry this Build?' : '重试此构建？', content: english ? 'A new build will use the same settings and source revision.' : '新构建会使用相同的设置和代码版本。', onOk: () => retry.mutateAsync() })}>{english ? 'Retry' : '重试'}</Button>}</Space></header>
     {item && <Card title={english ? 'Pipeline' : '流水线进度'}>
@@ -115,7 +125,18 @@ export function BuildDetailPage() {
             onOk:() => approve.mutateAsync(),
           })}>{english ? 'Approve build' : '批准构建'}</Button>}
       </Space>}
-      <Steps onChange={selectStage} current={-1} orientation={(item.configuration_snapshot.pipeline?.checks.length ?? 0) > 2 ? 'vertical' : 'horizontal'} size="small" items={pipelineStages(item.status, item.failure_category, item.configuration_snapshot.automatic_deployments?.length ?? 0, linked.map(d => d.status), english, item.configuration_snapshot.pipeline?.checks, entries.filter(e => e.stage === 'check').map(e => e.message))} />
+      <ol className="od-flow" aria-label={english ? 'Pipeline stages' : '流水线阶段'}>
+        {steps.map(({title, status}, index) => {
+          const key = keys[index]!
+          const parallel = key.startsWith('check:') && pipeline?.rules?.[key.slice(6)]?.parallel
+          return <li key={key} data-status={status}>
+            <button type="button" aria-pressed={stage === key} onClick={() => selectStage(key)}>
+              <span>{String(index + 1).padStart(2, '0')} · {labels[status]}{parallel && (english ? ' · Parallel' : ' · 并行')}</span>
+              <strong>{title}</strong>
+            </button>
+          </li>
+        })}
+      </ol>
     </Card>}
     {build.isError ? <Card><Empty description={build.error.message} /></Card> : item && <Card><Descriptions column={{ xs: 1, md: 2 }} items={[
       { key: 'duration', label: english ? 'Build duration' : '构建耗时', children: buildDuration(item.started_at, item.finished_at) },
