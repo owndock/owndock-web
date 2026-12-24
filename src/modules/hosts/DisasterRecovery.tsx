@@ -34,6 +34,7 @@ export function DisasterRecovery({info,english,stale}:{info:Status;english:boole
   const synced = windows.filter(w=>w.state==='synced')
   const sources = Object.entries(info.databases ?? {}).filter(([,v])=>v.continuous)
   const now = info.updated
+  const covered = sources.filter(([source]) => synced.some(w => w.source === source))
   const date = (t:number)=>new Date(t*1000).toLocaleString(english?'en-US':'zh-CN')
   const routes = info.pairs?.items.filter(i=>i.rule?.enabled) ?? []
   const ready = routes.filter(i=>i.local && i.peer && i.applied===i.rule?.version)
@@ -43,6 +44,7 @@ export function DisasterRecovery({info,english,stale}:{info:Status;english:boole
         <Tag color={!stale && info.probes['Offsite backup']===0?'green':'default'}>{english?'Offsite backup':'异地备份'} · {stale || info.probes['Offsite backup']!==0?(english?'Check required':'待核查'):(english?'Verified':'已校验')}</Tag>
         <Tag>{english?'Dual replicas':'双副本就绪'} · {stale || !info.pairs || Math.abs(info.pairs.updated-now)>45?'—':ready.length+' / '+routes.length}</Tag>
         <Tag>{english?'Archives synced':'归档已同步'} · {stale?'—':synced.length+' / '+windows.length}</Tag>
+        <Tag>{english?'Databases with offsite points':'已有异地恢复点的数据库'} · {stale?'—':covered.length+' / '+sources.length}</Tag>
       </Space>
       <div style={{display:'grid',gap:12,gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,250px),1fr))'}}>
         {nodes.map(([id,node])=><NodeCapacity key={id} id={id} node={node} english={english} now={now}/>)}
@@ -50,8 +52,9 @@ export function DisasterRecovery({info,english,stale}:{info:Status;english:boole
       <Typography.Text type="secondary">{english?'Maintenance reserves 384 MiB of memory and 2 GiB of disk space. Only one heavy maintenance job can run at a time.':'维护任务预留 384 MiB 内存和 2 GiB 磁盘空间。同一时间只运行一个高负载维护任务。'}</Typography.Text>
       {sources.map(([name])=>{
         const latest = Math.max(0,...synced.filter(w=>w.source===name).map(w=>w.end))
-        return <div key={name}><strong>{name}</strong> · {english?'Last offsite recovery point':'最近异地恢复点'} · {latest?date(latest):(english?'Awaiting first sync':'等待首次同步')}</div>
+        return <div key={name}><strong>{name}</strong> · {english?'Last offsite recovery point':'最近异地恢复点'} · {stale?'—':latest?date(latest):(english?'Awaiting first sync':'等待首次同步')}</div>
       })}
+      {info.jobs[0]?.state === 'interrupted' && <Alert type="warning" title={english ? 'Task interrupted. Verify the result before retrying.' : '任务已中断，请核对执行结果后再重试。'} />}
       {info.jobs[0]?.state.startsWith('blocked_') && <Alert type="warning" title={admissionLabels(english)[info.jobs[0].state]} />}
       <Typography.Text>{english?'Before changing the control host, confirm the original database can no longer accept writes.':'切换控制主机前，请先确认原主库已停止写入。'}</Typography.Text>
     </Space>

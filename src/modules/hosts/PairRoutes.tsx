@@ -10,7 +10,7 @@ type Catalog = NonNullable<operations['getOpsCenter']['responses'][200]['content
 type Item = Catalog['items'][number]
 type Rule = components['schemas']['PairRule']
 
-function Names({ row }: { row: Item }) {
+export function PairNames({ row }: { row: Item }) {
   const project = useSelectedResource({ kind: 'projects' }, row.project)
   const app = useSelectedResource({ kind: 'applications', project: row.project }, row.application)
   const env = useSelectedResource({ kind: 'environments', project: row.project, application: row.application }, row.environment)
@@ -53,7 +53,7 @@ export function PairRoutes({ alternate, catalog, english, refresh, stale }: { al
         <Select<string> allowClear disabled={!project} remote={{ kind: 'applications', project }} value={application ?? null} style={{ width: 210 }} placeholder={english ? 'All applications' : '全部应用'} onChange={setApplication} />
       </Space>
       <Table<Item> size="small" rowKey="key" dataSource={items} scroll={{ x: 750 }} pagination={{ pageSize: 8, hideOnSinglePage: true }} columns={[
-        { title: english ? 'Application' : '应用与环境', render: (_, row) => <Names row={row} /> },
+        { title: english ? 'Application' : '应用与环境', render: (_, row) => <PairNames row={row} /> },
         { title: english ? 'Private endpoint' : '私网入口', render: (_, r) => r.rule?.enabled ? <Space orientation="vertical" size={2}><Typography.Text copyable>{'127.0.0.1:' + r.rule.listen}</Typography.Text>
           {alternate && !stale && r.applied===r.rule.version && <span>{english?'Alternate':'备用'} · <Typography.Text copyable>{'127.0.0.1:'+(r.rule.listen+1000)}</Typography.Text></span>}</Space> : '—' },
         { title: english ? 'Replicas' : '副本状态', render: (_, r) => stale ? '—' : r.rule && r.applied !== r.rule.version ? (english ? 'Sync pending' : '等待同步') : r.rule?.enabled ? <Space wrap>{badge(english ? 'Local' : '本机', r.local)}{badge(english ? 'Peer' : '对端', r.peer)}{r.temporary && <Tag color="blue">{english ? 'Spare running' : '临时副本运行中'}</Tag>}</Space> : (english ? 'Disabled' : '未启用') },
@@ -61,7 +61,7 @@ export function PairRoutes({ alternate, catalog, english, refresh, stale }: { al
       ]} />
     </Space>
     <Modal open={!!editing} title={title} forceRender onCancel={() => setEditing(undefined)} onOk={form.submit} confirmLoading={save.isPending} okButtonProps={{ disabled: stale }}>
-      {editing && <Names row={editing} />}
+      {editing && <PairNames row={editing} />}
       <Form form={form} layout="vertical" onFinish={values => {
         if (editing && !stale) save.mutate({ ...values, key: editing.key, version: editing.rule?.version ?? 0, spare: !!(values.enabled && editing.safe && values.spare) })
       }}>

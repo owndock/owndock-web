@@ -1,4 +1,5 @@
 import './overview.css'
+import { FleetSummary } from './FleetSummary'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Card, Empty, Progress, Segmented, Skeleton, Tag, Typography } from 'antd'
 import { Activity, AlertTriangle, AppWindow, ArrowRight, BellRing, Boxes, CircleCheck, Clock3, Cpu, RefreshCw, Workflow, FolderKanban, HardDrive, MemoryStick, Network, Rocket, Server } from 'lucide-react'
@@ -111,6 +112,7 @@ export function OverviewPage() {
         </div>
       </section>
 
+      {user?.role === 'owner' && <FleetSummary userId={user.id} english={english} />}
       {overview.isError ? <DataSourceNotice kind="unavailable">{overview.error.message}</DataSourceNotice> : overview.data?.truncated ? <DataSourceNotice kind="partial">{i18n.resolvedLanguage === 'en-US' ? `Showing ${overview.data.projects_included} of ${overview.data.totals.projects} authorized projects.` : `当前显示 ${overview.data.projects_included} 个项目，共 ${overview.data.totals.projects} 个。`}</DataSourceNotice> : null}
 
       {hasResources && issues.length > 0 && (

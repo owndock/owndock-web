@@ -135,7 +135,7 @@ export function DeliveryFields({ applicationId, projectId, canMaintain, open }: 
         if (new Set(rules.map((r) => [r.environment_id, r.runtime_target_id].join('/'))).size !== rules.length) return Promise.reject(new Error(duplicate))
         return Promise.resolve()
       } }]}>
-        {(fields, { add, remove }, { errors }) => <>
+        {(fields, { add, remove, move }, { errors }) => <>
           {!fields.length && applicationId && <PairPicker key={projectId + applicationId} project={projectId} application={applicationId} english={english} />}
           {!fields.length && dev.length > 0 && capacity.data?.capacity && user?.role === 'owner' && <Form.Item
             label={english ? 'Schedule by available resources' : '按可用资源调度'}
@@ -167,6 +167,11 @@ export function DeliveryFields({ applicationId, projectId, canMaintain, open }: 
             </Form.Item>
             <BindingFields project={projectId} english={english} index={name} />
             <StrategyField canWatch={canMaintain} english={english} index={name} />
+            {fields.length > 1 && <Space size="small">
+              <Typography.Text>{english ? 'Step ' + (name + 1) : '第 ' + (name + 1) + ' 步'}</Typography.Text>
+              <Button size="small" disabled={name === 0} onClick={() => move(name, name - 1)}>{english ? 'Move earlier' : '提前部署'}</Button>
+              <Button size="small" disabled={name === fields.length - 1} onClick={() => move(name, name + 1)}>{english ? 'Move later' : '延后部署'}</Button>
+            </Space>}
             <Button type="link" danger onClick={() => remove(name)}>{english ? 'Remove' : '移除'}</Button>
           </Space>)}
           <Form.ErrorList errors={errors} />

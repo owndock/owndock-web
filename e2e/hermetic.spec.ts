@@ -1561,4 +1561,7 @@ test('two-node rollout checks physical host identity and preserves deployment or
   const rows = page.locator('.ant-form-item').filter({ has: page.locator('label').filter({ hasText: /^部署目标$/ }) })
   await expect(rows.nth(0)).toContainText('first')
   await expect(rows.nth(1)).toContainText('second')
+  await page.getByRole('button', { name: '提前部署' }).last().click()
+  await expect(rows.nth(0)).toContainText('second')
+  await expect(rows.nth(1)).toContainText('first')
 })

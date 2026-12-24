@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { installAuthenticatedFixtures } from './hermetic-fixtures'
+import { hermeticNow, installAuthenticatedFixtures } from './hermetic-fixtures'
 
 test('owner selects database and restores only its pinned offsite snapshot', async ({ page }) => {
   await installAuthenticatedFixtures(page)
@@ -12,7 +12,7 @@ test('owner selects database and restores only its pinned offsite snapshot', asy
       return
     }
     await route.fulfill({ json: {
-      updated: Math.ceil(Date.now()/1000), probes: {}, disks: {}, next_backup: 1,
+      updated: Math.ceil(await page.evaluate(() => Date.now())/1000), probes: {}, disks: {}, next_backup: 1,
       databases: { sales: { engine: 'mysql', scheduled: true }, shop: { engine: 'postgres', scheduled: false } },
       jobs: [{ action: 'db_backup', source: 'sales', engine: 'mysql', state: 'ok', snapshot, size: 2048, started: 1 }],
     } })
@@ -38,7 +38,7 @@ test('owner submits a daily UTC plan without credentials', async ({page}) => {
       await route.fulfill({json:{accepted:true}})
       return
     }
-    await route.fulfill({json:{updated:Math.ceil(Date.now()/1000),probes:{'Offsite backup':0},disks:{},jobs:[],next_backup:1}})
+    await route.fulfill({json:{updated:Math.ceil(await page.evaluate(() => Date.now())/1000),probes:{'Offsite backup':0},disks:{},jobs:[],next_backup:1}})
   })
   await page.goto('/ops-center')
   await page.getByRole('button',{name:'登记数据库'}).click()
@@ -56,7 +56,7 @@ test('owner submits a daily UTC plan without credentials', async ({page}) => {
 test('restore a covered timestamp and manage only its isolated instance',async ({page})=>{
   await installAuthenticatedFixtures(page)
   const requests: unknown[]=[]
-  const now=Math.floor(Date.now()/1000)
+  const now=Math.floor(Date.parse(hermeticNow)/1000)
   const pin='a'.repeat(32), instance='b'.repeat(32)
   await page.route('**/api/v1/ops-center',async route=>{
     if(route.request().method()==='POST'){
@@ -65,7 +65,7 @@ test('restore a covered timestamp and manage only its isolated instance',async (
       return
     }
     const item={source:'shop',engine:'postgres',expires:now+86400}
-    await route.fulfill({json:{updated:Math.ceil(Date.now()/1000)+1,probes:{},jobs:[],disks:{},next_backup:now,
+    await route.fulfill({json:{updated:Math.ceil(await page.evaluate(() => Date.now())/1000)+1,probes:{},jobs:[],disks:{},next_backup:now,
       databases:{shop:{engine:'postgres',scheduled:false,continuous:true,days:1}},
       recovery:{windows:[{...item,id:pin,start:now-600,end:now-300}],
         instances:[{...item,id:instance,state:'running',target:now-450}]}}})
@@ -92,7 +92,7 @@ test('restore a covered timestamp and manage only its isolated instance',async (
 
 test('recovery center distinguishes stale capacity and pending offsite data', async ({page})=>{
   await installAuthenticatedFixtures(page)
-  const now=Math.floor(Date.now()/1000)
+  const now=Math.floor(Date.parse(hermeticNow)/1000)
   const item={source:'orders',engine:'postgres',start:now-600,end:now-300,expires:now+86400}
   await page.route('**/api/v1/ops-center',route=>route.fulfill({json:{
     updated:now,probes:{'Memory reserve':3,'Offsite backup':0},disks:{},
@@ -111,7 +111,7 @@ test('recovery center distinguishes stale capacity and pending offsite data', as
 
 test('drill metrics exclude rejected, failed and untimed runs',async ({page})=>{
   await installAuthenticatedFixtures(page)
-  const now=Math.floor(Date.now()/1000)
+  const now=Math.floor(Date.parse(hermeticNow)/1000)
   const job={action:'db_restore',node:'peer',source:'orders',started:now,state:'ok'}
   await page.route('**/api/v1/ops-center',route=>route.fulfill({json:{
     updated:now,probes:{},disks:{},jobs:[],next_backup:now,
@@ -126,7 +126,7 @@ test('drill metrics exclude rejected, failed and untimed runs',async ({page})=>{
 
 test('legacy API pairs completion events without exposing them as backups',async ({page})=>{
   await installAuthenticatedFixtures(page)
-  const now=Math.floor(Date.now()/1000)
+  const now=Math.floor(Date.parse(hermeticNow)/1000)
   const job={snapshot:'0',started:now-21,state:'ok',source:'shop'}
   await page.route('**/api/v1/ops-center',route=>route.fulfill({json:{
     updated:now,probes:{},disks:{},next_backup:now,
@@ -140,7 +140,7 @@ test('legacy API pairs completion events without exposing them as backups',async
 
 for (const days of [undefined,1,7,14,30]) test('peer retention '+(days ?? 'legacy'),async ({page})=>{
   await installAuthenticatedFixtures(page)
-  const now=Math.floor(Date.now()/1000), id='d'.repeat(32), pin='a'.repeat(32)
+  const now=Math.floor(Date.parse(hermeticNow)/1000), id='d'.repeat(32), pin='a'.repeat(32)
   const submitted: unknown[]=[]
   await page.route('**/api/v1/ops-center',route=>{
     if(route.request().method()==='POST'){
@@ -175,7 +175,7 @@ for (const days of [undefined,1,7,14,30]) test('peer retention '+(days ?? 'legac
 
 test('owner renews a stopped instance using the displayed deadline',async ({page})=>{
   await installAuthenticatedFixtures(page)
-  const now=Math.floor(Date.now()/1000),id='a'.repeat(32),expires=now+900
+  const now=Math.floor(Date.parse(hermeticNow)/1000),id='a'.repeat(32),expires=now+900
   let sent:unknown
   await page.route('**/api/v1/ops-center',route=>{
     if(route.request().method()==='POST'){
@@ -196,7 +196,7 @@ test('owner renews a stopped instance using the displayed deadline',async ({page
 
 test('owner sees upgrade admission failure and submits the pinned digest',async ({page})=>{
   await installAuthenticatedFixtures(page)
-  const now=Math.floor(Date.now()/1000),digest='a'.repeat(64)
+  const now=Math.floor(Date.parse(hermeticNow)/1000),digest='a'.repeat(64)
   let sent:unknown
   await page.route('**/api/v1/ops-center',route=>{
     if(route.request().method()==='POST'){
@@ -213,4 +213,34 @@ test('owner sees upgrade admission failure and submits the pinned digest',async 
   await page.locator('.ant-popconfirm .ant-btn-primary').click()
   await expect.poll(()=>sent).toEqual({action:'api_upgrade',snapshot:digest})
   await expect(page.getByText('等待执行',{exact:true})).toBeVisible()
+})
+
+test('interrupted upgrade requires a fresh candidate', async ({ page }) => {
+  await installAuthenticatedFixtures(page)
+  const now = Math.floor(Date.parse(hermeticNow) / 1000)
+  const digest = 'b'.repeat(64)
+  await page.route('**/api/v1/ops-center', route => route.fulfill({ json: {
+    updated: now, probes: {}, disks: {}, next_backup: now,
+    jobs: [{ action: 'api_upgrade', snapshot: digest, started: now, state: 'interrupted' }],
+    upgrade: { digest, state: 'ready', updated: now - 60 },
+  } }))
+  await page.goto('/settings')
+  await expect(page.getByText('升级已中断，请核对运行版本并重新准备候选版本。')).toBeVisible()
+  await expect(page.getByRole('button', { name: '在线升级 API' })).toBeDisabled()
+})
+
+test('overview separates single-node traffic from confirmed dual-node health', async ({ page }) => {
+  await installAuthenticatedFixtures(page)
+  const now = Math.floor(Date.parse(hermeticNow) / 1000)
+  const row = { project: 'project-1', application: 'application-1', environment: 'environment-1',
+    local: true, applied: 2, rule: { enabled: true, version: 2 } }
+  await page.route('**/api/v1/ops-center', route => route.fulfill({ json: {
+    updated: now, jobs: [], probes: {}, pairs: { updated: now, items: [
+      { ...row, key: 'one', peer: true }, { ...row, key: 'two', peer: false },
+    ] },
+  } }))
+  await page.goto('/overview')
+  await expect(page.getByText('双节点就绪 · 1 / 2')).toBeVisible()
+  await expect(page.getByText('对端 · 不可用')).toBeVisible()
+  await expect(page.getByRole('link', { name: '查看灾备' })).toHaveAttribute('href', '/ops-center')
 })

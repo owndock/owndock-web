@@ -37,11 +37,16 @@ export function OpsSettings({english}:{english:boolean}) {
     onSettled:()=>query.refetch(),
   })
   const policy=query.data?.settings
-  const offline=query.data && query.dataUpdatedAt/1000-query.data.updated>90
+  const offline=query.isError || !query.data?.updated || Math.abs(query.dataUpdatedAt/1000-query.data.updated)>90
   const info=query.data
   const latest=info?.jobs.find(j=>j.action==='api_upgrade' && j.snapshot===info.upgrade?.digest)
   const waiting=upgrade.isSuccess && upgrade.variables.snapshot===info?.upgrade?.digest && latest?.started===upgrade.variables.previous && query.dataUpdatedAt-upgrade.submittedAt<30000
   const blocked=latest && admissionLabels(english)[latest.state]
+  const busy = info?.jobs.some(job => job.state === 'running')
+  const interrupted = latest?.state === 'interrupted' && latest.started >= (info?.upgrade?.updated ?? 0)
+  const reason = offline ? (english ? 'Refresh the worker status before upgrading.' : '运维状态已过期，请刷新后再升级。')
+    : interrupted ? (english ? 'Upgrade interrupted. Check the running version and stage the candidate again.' : '升级已中断，请核对运行版本并重新准备候选版本。')
+    : busy ? (english ? 'Wait for running tasks to finish.' : '请等待当前任务完成。') : undefined
   const labels:Record<string,string>=english ? {Build:'Build worker',Offsite:'Offsite backup'} : {Build:'构建节点',Registry:'镜像仓库',Disk:'磁盘',Offsite:'异地备份'}
   return <>
     <Card title={english ? 'Platform & versions' : '平台与版本'}>
@@ -50,11 +55,14 @@ export function OpsSettings({english}:{english:boolean}) {
         <Tag>API {version.data?.api_contract_version ?? '—'}</Tag>
         {policy && <Tag>{info?.probes.Build !== undefined ? (english ? 'Full installation' : '完整安装') : (english ? 'Base installation' : '基础安装')}</Tag>}
       </Space>
+      {info?.upgrade?.state === 'ready' && reason && <Alert type="warning" title={reason} />}
       {info?.upgrade && <Space orientation="vertical" style={{display:'flex',marginTop:12}}>
         <span style={{overflowWrap:'anywhere'}}>SHA-256 · {info.upgrade.digest}</span>
         {info.upgrade.state==='ready' ? <Popconfirm title={english?'Upgrade the API? Agents will reconnect.':'确认升级 API？Agent 将自动重连。'}
-          onConfirm={()=>upgrade.mutate({snapshot:info.upgrade!.digest,previous:latest?.started})}>
-          <Button disabled={!!offline || upgrade.isPending || waiting || info.jobs.some(j=>j.state==='running')}>{english?'Upgrade API':'在线升级 API'}</Button>
+          key={info.upgrade.digest} onConfirm={() => {
+            if (!reason && !waiting && !upgrade.isPending) upgrade.mutate({snapshot:info.upgrade!.digest,previous:latest?.started})
+          }}>
+          <Button disabled={!!reason || upgrade.isPending || waiting}>{english?'Upgrade API':'在线升级 API'}</Button>
         </Popconfirm> : <span>{info.upgrade.state==='ok'?(english?'Upgrade complete':'升级成功'):info.upgrade.state==='running'?(english?'Upgrading':'正在升级'):(english?'Check the handoff logs':'请检查升级记录和当前版本')}</span>}
         {upgrade.isError && <Alert type="error" title={english?'Submission failed':'升级提交失败，请刷新后重试'}/>}
         {info.upgrade.state==='ready' && (waiting ? <span>{english?'Waiting for the worker':'等待执行'}</span> :
