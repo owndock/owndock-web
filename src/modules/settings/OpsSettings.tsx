@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Alert, Button, Card, Form, InputNumber, Space, Switch, Tag } from 'antd'
+import { Alert, Button, Card, Form, InputNumber, Popconfirm, Space, Switch, Tag } from 'antd'
 import { Link } from 'react-router-dom'
 import { backendVersionQuery } from '../../shared/api/version'
 import { useAuth } from '../identity/AuthContext'
@@ -28,6 +28,13 @@ export function OpsSettings({english}:{english:boolean}) {
     },
     onSettled:() => query.refetch(),
   })
+  const upgrade=useMutation({
+    mutationFn:async (snapshot:string)=>{
+      const {data}=await apiClient.POST('/api/v1/ops-center',{body:{action:'api_upgrade',snapshot}})
+      if(!data?.accepted) throw new Error()
+    },
+    onSettled:()=>query.refetch(),
+  })
   const policy=query.data?.settings
   const offline=query.data && query.dataUpdatedAt/1000-query.data.updated>90
   const info=query.data
@@ -39,6 +46,15 @@ export function OpsSettings({english}:{english:boolean}) {
         <Tag>API {version.data?.api_contract_version ?? '—'}</Tag>
         {policy && <Tag>{info?.probes.Build !== undefined ? (english ? 'Full installation' : '完整安装') : (english ? 'Base installation' : '基础安装')}</Tag>}
       </Space>
+      {info?.upgrade && <Space orientation="vertical" style={{display:'flex',marginTop:12}}>
+        <span style={{overflowWrap:'anywhere'}}>SHA-256 · {info.upgrade.digest}</span>
+        {info.upgrade.state==='ready' ? <Popconfirm title={english?'Upgrade the API? Agents will reconnect.':'确认升级 API？Agent 将自动重连。'}
+          onConfirm={()=>upgrade.mutate(info.upgrade!.digest)}>
+          <Button disabled={!!offline || upgrade.isPending || (upgrade.isSuccess && info.jobs[0]?.action!=='api_upgrade') || info.jobs.some(j=>j.state==='running')}>{english?'Upgrade API':'在线升级 API'}</Button>
+        </Popconfirm> : <span>{info.upgrade.state==='ok'?(english?'Upgrade complete':'升级成功'):info.upgrade.state==='running'?(english?'Upgrading':'正在升级'):(english?'Check the handoff logs':'请检查升级记录和当前版本')}</span>}
+        {upgrade.isError && <Alert type="error" title={english?'Submission failed':'升级提交失败，请刷新后重试'}/>}
+        {upgrade.isSuccess && info.upgrade.state==='ready' && <span>{english?'See Tasks for progress':'请在任务中心查看执行结果'}</span>}
+      </Space>}
       {policy && info && <>
         <p>{english ? 'Component status' : '组件状态'}</p>
         <Space wrap>

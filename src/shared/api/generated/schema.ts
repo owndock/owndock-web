@@ -8957,6 +8957,12 @@ export interface operations {
                         };
                         settings?: components["schemas"]["OpsSettings"];
                         applied_version?: number;
+                        upgrade?: {
+                            state: string;
+                            digest: string;
+                            /** Format: int64 */
+                            updated: number;
+                        };
                         releases?: {
                             at: string;
                             action: string;
@@ -9058,6 +9064,7 @@ export interface operations {
                             [key: string]: number;
                         };
                         recovery?: {
+                            renewable?: boolean;
                             retention_days?: number[];
                             errors?: {
                                 [key: string]: number;
@@ -9113,7 +9120,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    action: "backup" | "restore" | "db_backup" | "db_restore" | "db_plan" | "db_replay" | "db_stop" | "db_start" | "db_delete" | "placement" | "traffic" | "migrate" | "cancel" | "configure" | "pair";
+                    action: "backup" | "restore" | "db_backup" | "db_restore" | "db_plan" | "db_replay" | "api_upgrade" | "db_renew" | "db_stop" | "db_start" | "db_delete" | "placement" | "traffic" | "migrate" | "cancel" | "configure" | "pair";
                     /** Format: int64 */
                     target?: number;
                     /** @enum {integer} */

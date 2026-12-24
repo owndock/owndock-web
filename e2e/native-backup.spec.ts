@@ -170,3 +170,24 @@ for (const days of [undefined,1,7,14,30]) test('peer retention '+(days ?? 'legac
   await page.locator('.ant-popconfirm .ant-btn-primary').click()
   await expect.poll(()=>submitted).toEqual([{name:'shop',action:'db_replay',snapshot:pin,target:now-450,...(days && days>1 ? {retention_days:days} : {})}])
 })
+
+test('owner renews a stopped instance using the displayed deadline',async ({page})=>{
+  await installAuthenticatedFixtures(page)
+  const now=Math.floor(Date.now()/1000),id='a'.repeat(32),expires=now+900
+  let sent:unknown
+  await page.route('**/api/v1/ops-center',route=>{
+    if(route.request().method()==='POST'){
+      sent=route.request().postDataJSON()
+      return route.fulfill({json:{accepted:true}})
+    }
+    return route.fulfill({json:{updated:now,probes:{},disks:{},next_backup:now,jobs:[],
+      recovery:{renewable:true,retention_days:[1,7,14,30],windows:[],instances:[
+        {id,expires,source:'shop',engine:'mysql',state:'exited',target:now-60,node:'peer'}]}}})
+  })
+  await page.goto('/ops-center')
+  await page.getByRole('button',{name:/续 *期/}).click()
+  await page.getByText('延长 1 天',{exact:true}).click()
+  await page.locator('.ant-select-item-option').filter({hasText:'延长 7 天'}).click()
+  await page.locator('.ant-popconfirm .ant-btn-primary').click()
+  await expect.poll(()=>sent).toEqual({action:'db_renew',name:'shop',snapshot:id,target:expires,retention_days:7})
+})

@@ -6,7 +6,7 @@ import type { operations } from '../../shared/api/generated/schema'
 import { apiClient } from '../../shared/api/client'
 
 type Status = operations['getOpsCenter']['responses'][200]['content']['application/json']
-type Action = 'db_replay' | 'db_stop' | 'db_start' | 'db_delete'
+type Action = 'db_renew' | 'db_replay' | 'db_stop' | 'db_start' | 'db_delete'
 type Retention = 1 | 7 | 14 | 30
 type Request = { retention_days?: Retention; action: Action; name: string; snapshot: string; target?: number }
 const format = (time: number) => dayjs.unix(time).format('YYYY-MM-DD HH:mm:ss')
@@ -15,6 +15,7 @@ export function RecoveryPanel({info, source, english, busy, refresh}: {
   info: Status; source: string | undefined; english: boolean; busy: boolean; refresh: () => void
 }) {
   const [point,setPoint] = useState<number>()
+  const [extra,setExtra] = useState<Retention>(1)
   const [days,setDays] = useState<Retention>(1)
   const allowed = ([1,7,14,30] as const).filter(d=>info.recovery?.retention_days?.includes(d))
   const keep = allowed.includes(days)?days:1
@@ -68,6 +69,17 @@ export function RecoveryPanel({info, source, english, busy, refresh}: {
         {title:english?'Actions':'操作',render:(_,r)=><Space wrap>
           {['running','exited'].includes(r.state) && <Button disabled={locked || r.expires<=info.updated} onClick={()=>job.mutate({name:r.source,snapshot:r.id,action:r.state==='running'?'db_stop':'db_start'})}>
             {r.state==='running'?(english?'Stop':'停止'):(english?'Start':'启动')}</Button>}
+          {info.recovery?.renewable && allowed.length>0 && ['running','exited'].includes(r.state) && r.expires>info.updated &&
+            <Popconfirm title={english?'Extend from the current expiry date?':'从原到期时间起延长保留期？'}
+              onOpenChange={open=>{if(open)setExtra(allowed[0] ?? 1)}}
+              description={<Space orientation="vertical">
+                <Select aria-label={english?'Extension':'续期天数'} value={extra} onChange={setExtra} style={{minWidth:140}}
+                  options={allowed.map(value=>({value,label:english?'Add '+value+(value===1?' day':' days'):'延长 '+value+' 天'}))}/>
+                <span>{english?'New expiry · ':'新到期时间 · '}{format(r.expires+extra*86400)}</span>
+              </Space>}
+              onConfirm={()=>job.mutate({name:r.source,snapshot:r.id,action:'db_renew',target:r.expires,retention_days:extra})}>
+              <Button disabled={locked}>{english?'Extend':'续期'}</Button>
+            </Popconfirm>}
           <Popconfirm title={english?'Delete the recovery instance and its temporary data?':'删除此恢复实例及临时数据？'} onConfirm={()=>job.mutate({name:r.source,snapshot:r.id,action:'db_delete'})}>
             <Button danger disabled={locked || r.state==='creating' || r.expires<=info.updated}>{english?'Delete':'删除'}</Button>
           </Popconfirm>

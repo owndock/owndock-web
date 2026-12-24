@@ -181,7 +181,7 @@ export function OpsCenterPage() {
         </Space> : <Alert type="info" showIcon title={english ? 'No databases registered' : '尚未登记业务数据库'}
           description={english ? 'Register a database to set up a schedule.' : '点击“登记数据库”选择备份类型和计划。'} />}
         <Typography.Text type="secondary">{english ? 'MySQL (InnoDB), PostgreSQL and MongoDB replica sets. Offsite copies are encrypted. Restore checks use isolated instances and never overwrite live data.' : '支持 MySQL（InnoDB）、PostgreSQL 和 MongoDB 副本集。新快照按计划加密异地保存。恢复验证使用隔离实例，不覆盖线上数据。'}</Typography.Text>
-        {info.jobs.some(r => r.source) && <Table dataSource={info.jobs.filter(r => r.source && !['db_replay','db_start','db_stop','db_delete'].includes(r.action) && (!source || source === r.source))}
+        {info.jobs.some(r => r.source) && <Table dataSource={info.jobs.filter(r => r.source && !['db_replay','db_start','db_stop','db_delete','db_renew'].includes(r.action) && (!source || source === r.source))}
           rowKey={r => [r.source,r.started,r.action].join('-')} scroll={{ x: 780 }} pagination={{ pageSize: 5 }} columns={[
             { title: english ? 'Database' : '数据库', render: (_,r) => <Space wrap>{r.source}<Tag>{engines[r.engine ?? '']}</Tag></Space> },
             { title: english ? 'Started' : '开始时间', dataIndex: 'started', render: date },
