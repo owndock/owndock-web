@@ -17,7 +17,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e:live": "playwright test e2e/live-smoke.spec.ts --project=chromium",
-    "test:e2e:hermetic": "playwright test e2e/hermetic.spec.ts e2e/overview.spec.ts e2e/panels.spec.ts --project=chromium",
+    "test:e2e:hermetic": "playwright test e2e/hermetic.spec.ts e2e/overview.spec.ts e2e/panels.spec.ts e2e/native-backup.spec.ts --project=chromium",
     "test:e2e:visual": "playwright test e2e/visual.spec.ts",
     "test:e2e:disposable": "playwright test e2e/disposable.spec.ts --project=chromium",
     "test:e2e:disposable:stack": "sh tools/run-disposable-e2e.sh",

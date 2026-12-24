@@ -66,6 +66,11 @@ for (const surface of [
     } else {
       await expect(page.locator('.task-status')).toBeVisible()
     }
+    await page.evaluate(async () => {
+      await document.fonts.ready
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+    })
+    await expect(page.locator('.ant-spin-spinning')).toHaveCount(0)
     expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(surface.width)
     await expect(page).toHaveScreenshot(surface.name + '.png', {
       animations: 'disabled', timeout: 15000, maxDiffPixelRatio: 0.005,
