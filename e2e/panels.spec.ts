@@ -264,3 +264,52 @@ test('operations pages keep backup actions separate from traffic and recovery', 
   await expect(page).toHaveURL(/\/backups$/)
   await expect(nav.locator('[aria-current="page"]')).toHaveText('备份与恢复')
 })
+
+test('global search uses a server type filter and opens a menu via keyboard',async ({page})=>{
+  await installAuthenticatedFixtures(page)
+  await page.goto('/overview')
+  await page.getByRole('button',{name:'搜索',exact:true}).click()
+  const dialog = page.getByRole('dialog',{name:'搜索资源'})
+  const field = dialog.locator('#global-resource-search')
+  await dialog.locator('.od-search-filters').getByText('应用',{exact:true}).click()
+  const pending = page.waitForRequest(req=>req.url().includes('/api/v1/search?'))
+  await field.fill('Payments')
+  expect(new URL((await pending).url()).searchParams.get('types')).toBe('application')
+  await expect(dialog.locator('.global-search-result')).toHaveCount(1)
+  await expect(dialog.locator('.global-search-result')).toContainText('Payments API')
+  await dialog.locator('.od-search-filters').getByText('菜单',{exact:true}).click()
+  await field.fill('诊断工具')
+  await field.press('ArrowDown')
+  await expect(dialog.locator('[data-active=true]')).toContainText('诊断工具')
+  await field.press('Enter')
+  await expect(page).toHaveURL(/\/ops-tools$/)
+})
+
+test('container actions, on-demand metrics and scoped workspace fit a phone',async ({page})=>{
+  await installAuthenticatedFixtures(page)
+  const metrics:string[]=[]
+  page.on('request',req=>{if(req.url().includes('/monitoring/query?')) metrics.push(req.url())})
+  await page.route('**/projects/project-1/runtime-inventory?*',route=>route.fulfill({json:{items:[{
+    runtime_id:'instance-1',name:'payments-api-1',runtime_target_id:'target-1',deployment_id:'deployment-1',
+    presence:'present',ports:[],container:{state:'running',health:'unhealthy',image_digest:'sha256:'+'a'.repeat(64)},
+    observed_at:'2026-10-02T08:00:00Z',controllable:true,
+  }]}}))
+  await page.setViewportSize({width:390,height:850})
+  await page.goto(project+'containers')
+  const row=page.locator('.od-container-row')
+  await expect(row).toContainText('payments-api-1')
+  const request=page.waitForRequest(req=>req.url().includes('health=unhealthy'))
+  await page.locator('.od-container-toolbar').getByText('不健康').click()
+  await request
+  await page.locator('.od-containers summary').click()
+  await expect(page.locator('.od-container-meta')).toContainText('instance-1')
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+  expect(metrics).toHaveLength(0)
+  await row.getByText('近一小时趋势').click()
+  await expect.poll(()=>metrics.length).toBe(1)
+  expect(new URL(metrics[0]!).searchParams.get('instance_id')).toBe('instance-1')
+  await row.getByText('Payments API').click()
+  await expect(page).toHaveURL(/monitoring\/services\/application-1.*environment_id=environment-1/)
+  await page.getByText('资源趋势',{exact:true}).click()
+  await expect(page.locator('.monitoring-chart-grid')).toContainText('网络接收')
+})

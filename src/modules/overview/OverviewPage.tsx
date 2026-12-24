@@ -106,6 +106,11 @@ export function OverviewPage() {
             <i />{overview.isError ? (english ? 'API unavailable' : 'API 不可用') : loading ? (english ? 'Connecting' : '连接中') : (english ? 'API connected' : 'API 已连接')}
           </span>
         </div>
+        {totals && <div className="od-overview-pulse">
+          <span>{english ? 'Ready targets' : '就绪目标'} <b>{totals.ready_runtime_targets} / {totals.runtime_targets}</b></span>
+          <span>{english ? 'Deploying' : '部署中'} <b>{totals.active_deployments}</b></span>
+          {totals.containers_available && <span>{english ? 'Running containers' : '运行容器'} <b>{totals.running_containers} / {totals.containers}</b></span>}
+        </div>}
         <div className="launch-actions">
           <Button type="primary" icon={<Workflow size={16} />} onClick={() => void navigate('/cicd')}>{t('nav.cicd')}</Button>
           <Button onClick={() => void navigate('/projects')}>{t('overview.enterProjects')} <ArrowRight size={15} /></Button>

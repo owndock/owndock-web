@@ -1,9 +1,9 @@
 import { ContainerWorkspace } from './ContainerWorkspace'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Checkbox, Form, Input, Modal, Space, Table, Tag, Typography } from 'antd'
+import { App, Button, Checkbox, Empty, Spin, Form, Input, Modal, Space, Table, Tag, Typography } from 'antd'
 import { Select } from '../../shared/ui/Select'
 import { ChevronLeft, ChevronRight, Plus, SquareTerminal } from 'lucide-react'
-import { useState } from 'react'
+import { lazy, Suspense, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ResourceControl } from "./ResourceControl"
@@ -48,6 +48,8 @@ export function Targets({ projectId }: { projectId: string }) {
   </ResourceLayout>
 }
 
+const ContainerTrends = lazy(async () => ({default:(await import('./ContainerTrends')).ContainerTrends}))
+
 export function ProjectContainers({ projectId }: { projectId: string }) {
   const { i18n } = useTranslation()
   const english = i18n.resolvedLanguage === 'en-US'
@@ -71,8 +73,8 @@ export function ProjectContainers({ projectId }: { projectId: string }) {
   const navigate = useNavigate()
   const [search, setSearch] = useSearchParams()
   const deployments = useQuery(deploymentsQuery(projectId))
+  const byDeployment = new Map(deployments.data?.map(d => [d.id, d]))
   const applications = useQuery(applicationsQuery(projectId))
-  const deploymentApps = new Map(deployments.data?.map(d => [d.id, d.application_id]))
   const targets = useQuery(targetsQuery(projectId))
   const runtimeTargetId = search.get('runtime_target_id') ?? ''
   const selectedInstanceId = search.get('instance_id') ?? ''
@@ -81,9 +83,15 @@ export function ProjectContainers({ projectId }: { projectId: string }) {
   const [health, setHealth] = useState<RuntimeContainerHealth | ''>('')
   const [cursor, setCursor] = useState('')
   const [history, setHistory] = useState<string[]>([])
-  const query = useQuery(runtimeInventoryQuery(projectId, runtimeTargetId, includeAbsent, cursor, state, health))
-  const resetPage = () => { setCursor(''); setHistory([]) }
+  const [trend,setTrend] = useState('')
+  const [live,setLive] = useState(false)
+  const query = useQuery({...runtimeInventoryQuery(projectId, runtimeTargetId, includeAbsent, cursor, state, health),
+    refetchInterval:live ? 30000 : false})
+  const resetPage = () => { setTrend(''); setCursor(''); setHistory([]) }
   const selectTarget = (value: string) => { setSearchParam(search, setSearch, 'runtime_target_id', value, ['instance_id']); resetPage() }
+  const quick = (nextState: RuntimeContainerState | '', nextHealth: RuntimeContainerHealth | '') => {
+    setState(nextState); setHealth(nextHealth); resetPage()
+  }
   const selectAbsent = (value: boolean) => { setIncludeAbsent(value); resetPage() }
   const selectState = (value: RuntimeContainerState | '') => { setState(value); resetPage() }
   const selectHealth = (value: RuntimeContainerHealth | '') => { setHealth(value); resetPage() }
@@ -94,39 +102,79 @@ export function ProjectContainers({ projectId }: { projectId: string }) {
   const actions = <Space wrap>{access.canMaintain && <ResourceControl project={projectId} targets={targets.data ?? []} english={english} />}<Select remote={{ kind: 'targets', project: projectId }} allowClear value={runtimeTargetId || undefined} onChange={(value) => selectTarget(value ?? '')} placeholder={english ? 'All runtime targets' : '全部运行目标'} style={{ minWidth: 220 }} options={(targets.data ?? []).map((item) => ({ value: item.id, label: item.name }))} />{selectedInstanceId ? <Tag closable onClose={() => setSearchParam(search, setSearch, 'instance_id', '')}>{english ? 'Instance' : '实例'} · {selectedInstanceId}</Tag> : null}<Select allowClear value={state || undefined} onChange={(value) => selectState(value ?? '')} placeholder={english ? 'All states' : '全部状态'} style={{ minWidth: 140 }} options={['created', 'running', 'paused', 'restarting', 'removing', 'exited', 'dead'].map((value) => ({ value, label: enumLabel(value, english) }))} /><Select allowClear value={health || undefined} onChange={(value) => selectHealth(value ?? '')} placeholder={english ? 'All health states' : '全部健康状态'} style={{ minWidth: 160 }} options={['healthy', 'unhealthy', 'starting', 'none'].map((value) => ({ value, label: value === 'none' ? (english ? 'No health check' : '未配置健康检查') : enumLabel(value, english) }))} /><Checkbox checked={includeAbsent} onChange={(event) => selectAbsent(event.target.checked)}>{english ? 'Include recently absent' : '包含近期已消失容器'}</Checkbox></Space>
   const summary = query.data?.summary
   return <ResourceLayout titleKey="nav.containerHealth" description="View container state, health, and runtime target." zhDescription="查看容器状态、健康情况和所属运行目标。" query={combined} actions={actions}>
-    <section className="container-health-summary">
-      <div><small>{english ? 'TOTAL' : '容器总数'}</small><strong>{summary?.total ?? 0}</strong><span>{english ? `${summary?.present ?? 0} present · ${summary?.absent ?? 0} absent` : `${summary?.present ?? 0} 存在 · ${summary?.absent ?? 0} 已消失`}</span></div>
-      <div><small>{english ? 'RUNNING' : '运行中'}</small><strong>{summary?.running ?? 0}</strong><span>{english ? 'Runtime state' : '运行时状态'}</span></div>
-      <div className="healthy"><small>{english ? 'HEALTHY' : '健康'}</small><strong>{summary?.healthy ?? 0}</strong><span>{english ? 'Healthcheck passing' : '健康检查通过'}</span></div>
-      <div className="unhealthy"><small>{english ? 'UNHEALTHY' : '不健康'}</small><strong>{summary?.unhealthy ?? 0}</strong><span>{english ? 'Healthcheck failing' : '健康检查失败'}</span></div>
+    {summary && <section className="container-health-summary">
+      <div><small>{english ? 'TOTAL' : '容器总数'}</small><strong>{summary?.total ?? '—'}</strong><span>{english ? `${summary?.present ?? 0} present · ${summary?.absent ?? 0} absent` : `${summary?.present ?? 0} 存在 · ${summary?.absent ?? 0} 已消失`}</span></div>
+      <div><small>{english ? 'RUNNING' : '运行中'}</small><strong>{summary?.running ?? '—'}</strong><span>{english ? 'Runtime state' : '运行时状态'}</span></div>
+      <div className="healthy"><small>{english ? 'HEALTHY' : '健康'}</small><strong>{summary?.healthy ?? '—'}</strong><span>{english ? 'Healthcheck passing' : '健康检查通过'}</span></div>
+      <div className="unhealthy"><small>{english ? 'UNHEALTHY' : '不健康'}</small><strong>{summary?.unhealthy ?? '—'}</strong><span>{english ? 'Healthcheck failing' : '健康检查失败'}</span></div>
       <div><small>{english ? 'RESTART / EXIT' : '重启 / 退出'}</small><strong>{(summary?.restarting ?? 0) + (summary?.exited ?? 0)}</strong><span>{`${summary?.restarting ?? 0} / ${summary?.exited ?? 0}`}</span></div>
-      <div><small>{english ? 'NO HEALTHCHECK' : '未配置检查'}</small><strong>{summary?.no_healthcheck ?? 0}</strong><span>{english ? 'Not counted healthy' : '不计为健康'}</span></div>
-    </section>
-    <Table<RuntimeInventoryState> rowKey={(item) => `${item.runtime_target_id}:${item.runtime_id}:${item.presence}`} loading={query.isPending} pagination={false} dataSource={containerRows} scroll={{ x: 'max-content' }} locale={emptyLocale()} columns={[
-      { title: english ? 'Container' : '容器', render: (_, item) => <span className="alert-name"><strong>{item.name}</strong><small title={item.runtime_id}>{item.runtime_id}</small></span> },
-      { title: english ? 'Presence' : '存在状态', dataIndex: 'presence', render: (value: string) => <Tag color={value === 'present' ? 'success' : 'default'}>{enumLabel(value, english)}</Tag> },
-      { title: english ? 'State / health' : '状态 / 健康', render: (_, item) => <Space size={4}><Tag color={item.container?.state === 'running' ? 'processing' : item.container?.state === 'restarting' ? 'warning' : item.container?.state === 'exited' || item.container?.state === 'dead' ? 'error' : 'default'}>{enumLabel(item.container?.state ?? 'unknown', english)}</Tag><Tag color={item.container?.health === 'healthy' ? 'success' : item.container?.health === 'unhealthy' ? 'error' : item.container?.health === 'starting' ? 'warning' : 'default'}>{item.container?.health ? enumLabel(item.container.health, english) : (english ? 'No health check' : '未配置健康检查')}</Tag>{item.container?.oom_killed ? <Tag color="error">OOM</Tag> : null}</Space> },
-      { title: english ? 'Image digest' : '镜像摘要', render: (_, item) => item.container?.image_digest ? <Typography.Text code copyable={{ text: item.container.image_digest }}>{item.container.image_digest.replace(/^sha256:/, '').slice(0, 12)}…</Typography.Text> : '—' },
-      { title: english ? 'Runtime target' : '运行目标', dataIndex: 'runtime_target_id', render: (value: string) => resourceName(targets.data, value, english ? 'Target unavailable' : '运行目标不可用') },
-      { title: english ? 'Application' : '应用', render: (_, item) => {
-        const appId = deploymentApps.get(item.deployment_id ?? '')
-        if (!appId) return '—'
-        return <Button type="link" onClick={() => void navigate(`/monitoring/services/${appId}?project_id=${projectId}`)}>{resourceName(applications.data, appId, english ? 'Monitoring' : '监控')}</Button>
-      } },
-      { title: english ? 'Deployment' : '部署', dataIndex: 'deployment_id', render: (value?: string) => value ? <Button type="link" onClick={() => void navigate(`/projects/${projectId}/deployments?deployment_id=${encodeURIComponent(value)}`)}>{english ? 'View deployment' : '查看部署'}</Button> : '—' },
-      { title: english ? 'Logs' : '日志', render: (_, item) => item.deployment_id ? <Button size="small" onClick={() => void navigate(`/logs?${new URLSearchParams({ project_id: projectId, deployment_id: item.deployment_id ?? '', instance_id: item.runtime_id })}`)}>{english ? 'View logs' : '查看日志'}</Button> : '—' },
-      { title: english ? 'Ports' : '端口', className: 'container-ports', dataIndex: 'ports', render: (ports: RuntimeInventoryState['ports']) => ports.length ? ports.map((port) => `${port.host_ip || '*'}:${port.host_port || '—'}→${port.container_port}/${port.protocol}`).join(', ') : '—' },
-      { title: english ? 'Observed' : '观测时间', dataIndex: 'observed_at', render: dateTime },
-      { title: english ? 'Files & limits' : '文件与配额', render: (_,item) => item.controllable && access.canMaintain ? <ContainerWorkspace key={item.runtime_id} project={projectId} item={item} english={english}/> : '—' },
-      { title: english ? 'Network' : '网络', render: (_, item) => {
-        const target = targets.data?.find(t => t.id === item.runtime_target_id)
-        return item.controllable && target && access.canMaintain ? <ResourceControl project={projectId} target={target} container={item} english={english} /> : '—'
-      } },
-      { title: english ? 'Control' : '运行控制', width: 160, render: (_, item) => !item.controllable ? '—' :
+      <div><small>{english ? 'NO HEALTHCHECK' : '未配置检查'}</small><strong>{summary?.no_healthcheck ?? '—'}</strong><span>{english ? 'Not counted healthy' : '不计为健康'}</span></div>
+    </section>}
+    <div className="od-container-toolbar">
+      <Space wrap>
+        <Button type={!state && !health ? 'primary':'default'} onClick={() => quick('', '')}>{english ? 'All states' : '全部状态'}</Button>
+        <Button aria-pressed={state==='running'} onClick={() => quick('running','')}>{english ? 'Running' : '运行中'}</Button>
+        <Button aria-pressed={health==='unhealthy'} onClick={() => quick('','unhealthy')}>{english ? 'Unhealthy' : '不健康'}</Button>
+        <Button aria-pressed={state==='exited'} onClick={() => quick('exited','')}>{english ? 'Exited' : '已退出'}</Button>
+      </Space>
+      <Checkbox checked={live} onChange={event=>setLive(event.target.checked)}>{english ? 'Refresh every 30s' : '每 30 秒刷新'}</Checkbox>
+    </div>
+    {query.isPending ? <Spin /> : !containerRows.length ? <Empty description={selectedInstanceId && query.data?.next_cursor
+      ? (english ? 'Instance not on this page. Check the next page.' : '当前页没有该实例，请查看下一页。')
+      : (english ? 'No matching containers' : '没有匹配的容器')} /> : <div className="od-containers">
+    {containerRows.map(item => {
+      const target = targets.data?.find(t => t.id === item.runtime_target_id)
+      const deployment = item.deployment_id ? byDeployment.get(item.deployment_id) : undefined
+      const appId = deployment?.application_id
+      const trendKey = JSON.stringify([projectId,item.runtime_target_id,item.runtime_id])
+      const canManage = item.controllable && access.canMaintain && item.presence==='present'
+      return <article key={[item.runtime_target_id,item.runtime_id,item.presence].join(':')}>
+        <div className="od-container-row">
+          <div><strong>{item.name}</strong><small>{item.runtime_target_name ?? target?.name ?? (english ? 'Target unavailable' : '运行目标不可用')}</small></div>
+          <div>{item.presence==='absent' ? <Tag>{enumLabel(item.presence,english)}</Tag> : <Space wrap size={4}><Tag color={item.container?.state === 'running' ? 'processing' : item.container?.state === 'restarting' ? 'warning' : item.container?.state === 'exited' || item.container?.state === 'dead' ? 'error' : 'default'}>{enumLabel(item.container?.state ?? 'unknown', english)}</Tag><Tag color={item.container?.health === 'healthy' ? 'success' : item.container?.health === 'unhealthy' ? 'error' : item.container?.health === 'starting' ? 'warning' : 'default'}>{item.container?.health && item.container.health !== 'none' ? enumLabel(item.container.health, english) : (english ? 'No health check' : '未配置健康检查')}</Tag>{item.container?.oom_killed ? <Tag color="error">OOM</Tag> : null}</Space>}</div>
+          <Space wrap>
+            {appId && <Button type="link" onClick={()=>void navigate('/monitoring/services/'+encodeURIComponent(appId)+'?'+new URLSearchParams({
+              project_id:projectId,...(deployment.environment_id ? {environment_id:deployment.environment_id} : {}),
+            }).toString())}>{resourceName(applications.data,appId,english ? 'Workspace':'应用工作台')}</Button>}
+            {item.presence==='present' && <Button size="small" aria-expanded={trend===trendKey}
+              onClick={()=>setTrend(trend===trendKey?'':trendKey)}>{english ? 'Last hour' : '近一小时趋势'}</Button>}
+            {item.deployment_id ? <Button size="small"  onClick={() => void navigate(`/logs?${new URLSearchParams({ project_id: projectId, deployment_id: item.deployment_id ?? '', instance_id: item.runtime_id })}`)}>{english ? 'View logs' : '查看日志'}</Button> : '—'}
+            {item.presence === 'present' && item.deployment_id ? <Button size="small" icon={<SquareTerminal size={14} />} onClick={() => void navigate(`/terminal?mode=container&project_id=${encodeURIComponent(projectId)}&deployment_id=${encodeURIComponent(item.deployment_id ?? '')}`)}>{english ? 'Terminal' : '终端'}</Button> : null}
+            {item.controllable && item.presence==='present' && (
         item.container?.state === 'running' ? <Space>{actionButton(item, 'stop', english ? 'Stop' : '停止')}{actionButton(item, 'restart', english ? 'Restart' : '重启')}</Space>
-          : item.container?.state === 'exited' ? actionButton(item, 'start', english ? 'Start' : '启动') : '—' },
-      { title: '', width: 110, render: (_, item) => item.presence === 'present' && item.deployment_id ? <Button size="small" icon={<SquareTerminal size={14} />} onClick={() => void navigate(`/terminal?mode=container&project_id=${encodeURIComponent(projectId)}&deployment_id=${encodeURIComponent(item.deployment_id ?? '')}`)}>{english ? 'Terminal' : '终端'}</Button> : null },
-    ]} />
+          : item.container?.state === 'exited' ? actionButton(item, 'start', english ? 'Start' : '启动') : '—')}
+          </Space>
+        </div>
+        {trend===trendKey && item.presence==='present' && <Suspense fallback={<Spin />}>
+          <ContainerTrends project={projectId} target={item.runtime_target_id} instance={item.runtime_id} live={live} english={english}/>
+        </Suspense>}
+        <ContainerDetails english={english}>
+          <div className="od-container-meta">
+            <div><small>{english ? 'Container ID' : '容器 ID'}</small><Typography.Text code copyable>{item.runtime_id}</Typography.Text></div>
+            <div><small>{english ? 'Image' : '镜像'}</small>{item.container?.image_reference}
+              {item.container?.image_digest && <Typography.Text code copyable={{text:item.container.image_digest}}>{item.container.image_digest.replace(/^sha256:/,'').slice(0,12)}…</Typography.Text>}
+            </div>
+            <div><small>{english ? 'Ports' : '端口'}</small>{item.ports.map(port => [port.host_ip || '*',':',port.host_port || '—',' → ',port.container_port,'/',port.protocol].join('')).join(', ') || '—'}</div>
+            <div><small>{english ? 'Observed' : '观测时间'}</small>{dateTime(item.observed_at)}</div>
+          </div>
+          <Space wrap>
+            {item.deployment_id && <Button size="small" onClick={()=>void navigate('/projects/'+projectId+'/deployments?deployment_id='+encodeURIComponent(item.deployment_id ?? ''))}>{english ? 'View deployment':'查看部署'}</Button>}
+            {canManage && <ContainerWorkspace project={projectId} item={item} english={english}/>}
+            {canManage && target && <ResourceControl project={projectId} target={target} container={item} english={english}/>}
+          </Space>
+        </ContainerDetails>
+      </article>
+    })}
+    </div>}
     <Space className="modal-actions"><Typography.Text type="secondary">{english ? `Up to 100 verified containers per page${query.data?.next_cursor ? '; more are available' : ''}.` : `每页最多 100 个已验证容器${query.data?.next_cursor ? '；还有更多结果' : ''}。`}</Typography.Text><Button icon={<ChevronLeft size={14} />} disabled={history.length === 0} onClick={previous}>{english ? 'Previous' : '上一页'}</Button><Button icon={<ChevronRight size={14} />} disabled={!query.data?.next_cursor} onClick={next}>{english ? 'Next' : '下一页'}</Button></Space>
   </ResourceLayout>
+}
+
+// Keep controls mounted after the first expansion so closing details preserves transfers.
+function ContainerDetails({ english, children }: { english: boolean; children: ReactNode }) {
+  const [visited, setVisited] = useState(false)
+  return <details onToggle={event => { if (event.currentTarget.open) setVisited(true) }}>
+    <summary>{english ? 'Details, files and networking' : '详情、文件与网络'}</summary>
+    {visited && children}
+  </details>
 }

@@ -383,7 +383,7 @@ function fixture(path: string, search: URLSearchParams, options: HermeticFixture
       { type: 'environment', id: environment.id, name: environment.name, project_id: project.id, project_name: project.name, status: 'active' },
       { type: 'runtime_target', id: runtimeTarget.id, name: runtimeTarget.name, project_id: project.id, project_name: project.name, status: runtimeTarget.status },
       { type: 'managed_host', id: managedHost.id, name: managedHost.name, status: managedHost.status },
-    ],
+    ].filter(item => !search.get('types') || search.get('types') === item.type),
   }
   if (path === '/api/v1/projects') return { items: [project] }
   if (path === `/api/v1/projects/${project.id}/applications`) return { items: [application] }

@@ -1,5 +1,6 @@
 import '../../design-system/business.css'
 import '../../design-system/console21.css'
+import '../../design-system/console22.css'
 import { opsPages } from '../../modules/hosts/opsNavigation'
 import { ProjectPicker } from './ProjectPicker'
 import { useSelectedResource } from '../../shared/ui/resourcePages'
@@ -228,7 +229,7 @@ function WorkspaceShell({ scope }: { scope: string }) {
             </Typography.Text>
           </div>
           <Space size={10}>
-          <Suspense fallback={null}><GlobalSearch /></Suspense>
+          <Suspense fallback={null}><GlobalSearch scope={scope} menus={[...visible.values()]} recent={[...pinned,...recent].slice(0,5)} /></Suspense>
           <Dropdown trigger={['click']} menu={{ items: [
             ...(current ? [{
               key: 'toggle', icon: <Star size={15} />,
