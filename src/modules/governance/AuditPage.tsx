@@ -1,5 +1,7 @@
+import { matchOption } from '../../shared/ui/optionSearch'
 import { useQuery } from '@tanstack/react-query'
-import { AutoComplete, Button, Card, Col, Form, Input, message, Row, Select, Space, Table, Tag, Typography } from 'antd'
+import { AutoComplete, Button, Card, Col, Form, Input, message, Row, Space, Table, Tag, Typography } from 'antd'
+import { Select } from '../../shared/ui/Select'
 import { ChevronLeft, ChevronRight, Download, RefreshCw, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -38,8 +40,26 @@ function isoToLocalTime(value: string | null) {
   return local.toISOString().slice(0, 16)
 }
 
+function terminalActionLabel(value: string, english: boolean) {
+  const labels: Record<string, [string, string]> = {
+    'terminal_totp.bind': ['申请绑定验证器', 'Authenticator binding requested'],
+    'terminal_totp.reset': ['申请重置验证器', 'Authenticator reset requested'],
+    'terminal_totp.confirm': ['验证器绑定成功', 'Authenticator confirmed'],
+    'terminal_totp.unbind': ['已解绑验证器', 'Authenticator removed'],
+    'terminal_totp.verification_failed': ['验证器身份校验失败', 'Authenticator check failed'],
+    'terminal_admin.create': ['管理员终端验证通过', 'Administrator verified'],
+    'terminal_admin.connect': ['管理员终端使用连接凭证', 'Administrator ticket used'],
+    'terminal_admin.close': ['管理员终端关闭', 'Administrator terminal closed'],
+    'terminal_admin.terminate': ['管理员终端终止请求', 'Administrator termination requested'],
+    'terminal_admin.fail': ['管理员终端连接失败', 'Administrator connection failed'],
+    'terminal_admin.verification_failed': ['管理员终端验证失败', 'Administrator verification failed'],
+    'terminal_admin.denied': ['管理员终端访问被拒绝', 'Administrator access denied'],
+  }
+  return labels[value]?.[english ? 1 : 0] ?? value
+}
+
 export function AuditPage() {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation()
   const english = i18n.resolvedLanguage === 'en-US'
   const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -135,13 +155,13 @@ export function AuditPage() {
     to: isoToLocalTime(searchParams.get('to')),
   }
 
-  return <div className="page-stack">
-    <header className="page-heading"><div><p className="page-kicker">{english ? 'Governance · Audit trail' : '治理 · 审计记录'}</p><Typography.Title>{english ? 'Audit events' : '审计事件'}</Typography.Title><Typography.Paragraph type="secondary">{english ? 'Find who changed what, when, and from which request.' : '查询谁在什么时间、通过哪个请求修改了哪些资源。'}</Typography.Paragraph></div><Space><Button disabled={!canQuery} icon={<Download size={15} />} loading={exporting} onClick={() => void downloadExport()}>{english ? 'Export NDJSON' : '导出 NDJSON'}</Button><Button disabled={!canQuery} icon={<RefreshCw size={15} />} loading={query.isFetching} onClick={() => void query.refetch()}>{english ? 'Refresh' : '刷新'}</Button></Space></header>
+  return <div className="page-stack audit-page">
+    <header className="page-heading"><div><p className="page-kicker">{english ? 'Governance · Audit trail' : '治理 · 审计记录'}</p><Typography.Title>{t('nav.audit')}</Typography.Title><Typography.Paragraph type="secondary">{english ? 'Find who changed what, when, and from which request.' : '查询谁在什么时间、通过哪个请求修改了哪些资源。'}</Typography.Paragraph></div><Space><Button disabled={!canQuery} icon={<Download size={15} />} loading={exporting} onClick={() => void downloadExport()}>{english ? 'Export NDJSON' : '导出 NDJSON'}</Button><Button disabled={!canQuery} icon={<RefreshCw size={15} />} loading={query.isFetching} onClick={() => void query.refetch()}>{english ? 'Refresh' : '刷新'}</Button></Space></header>
     <Card>
       <Form<FilterForm> form={form} layout="vertical" initialValues={initialValues} onFinish={applyFilters}>
         <Row gutter={12}>
-          <Col xs={24} md={12} xl={6}><Form.Item name="projectId" label={english ? 'Project' : '项目'}><Select allowClear showSearch optionFilterProp="label" loading={projects.isPending} placeholder={user?.role === 'owner' ? (english ? 'All organization events' : '全部组织事件') : (english ? 'Select an authorized Project' : '选择有权访问的项目')} options={resourceOptions(projects.data, projectId, (project) => project.name, english)} /></Form.Item></Col>
-          <Col xs={24} md={12} xl={6}><Form.Item name="actorId" label={english ? 'Actor' : '操作人'}><AutoComplete allowClear filterOption={(input, option) => `${option?.label ?? ''} ${option?.value ?? ''}`.toLowerCase().includes(input.toLowerCase())} placeholder={english ? 'Name, user ID, or system actor' : '名称、用户 ID 或系统操作'} options={[...(organizationUsers.data ?? []).map((item) => ({ value: item.id, label: item.display_name?.trim() || item.email })), { value: 'system', label: english ? 'System' : '系统' }, { value: 'system:operator-recovery', label: english ? 'Installation operator recovery' : '系统运维恢复' }]} /></Form.Item></Col>
+          <Col xs={24} md={12} xl={6}><Form.Item name="projectId" label={english ? 'Project' : '项目'}><Select allowClear remote={{ kind: 'projects' }} loading={projects.isPending} placeholder={user?.role === 'owner' ? (english ? 'All organization events' : '全部组织事件') : (english ? 'Select an authorized Project' : '选择有权访问的项目')} options={resourceOptions(projects.data, projectId, (project) => project.name, english)} /></Form.Item></Col>
+          <Col xs={24} md={12} xl={6}><Form.Item name="actorId" label={english ? 'Actor' : '操作人'}><AutoComplete allowClear showSearch={{ filterOption: matchOption }} placeholder={english ? 'Name, user ID, or system actor' : '名称、用户 ID 或系统操作'} options={[...(organizationUsers.data ?? []).map((item) => ({ value: item.id, label: item.display_name?.trim() || item.email })), { value: 'system', label: english ? 'System' : '系统' }, { value: 'system:operator-recovery', label: english ? 'Installation operator recovery' : '系统运维恢复' }]} /></Form.Item></Col>
           <Col xs={24} md={12} xl={6}><Form.Item name="action" label={english ? 'Action' : '动作'}><Input allowClear placeholder="deployment.create" /></Form.Item></Col>
           <Col xs={24} md={12} xl={6}><Form.Item name="resourceType" label={english ? 'Resource type' : '资源类型'}><Input allowClear placeholder="deployment" /></Form.Item></Col>
           <Col xs={24} md={12} xl={6}><Form.Item name="resourceId" label={english ? 'Resource ID' : '资源 ID'}><Input allowClear /></Form.Item></Col>
@@ -155,7 +175,7 @@ export function AuditPage() {
     <Card>
       <Table<AuditEvent> rowKey="id" loading={canQuery && query.isPending} dataSource={query.data?.items ?? []} pagination={false} locale={{ emptyText: !canQuery ? (english ? 'Select an authorized Project to view its audit events.' : '请选择有权访问的项目以查看审计事件。') : query.isError ? query.error.message : (english ? 'No matching audit events' : '没有符合条件的审计事件') }} columns={[
         { title: english ? 'Time' : '时间', dataIndex: 'created_at', render: formatAppDateTime },
-        { title: english ? 'Action' : '动作', dataIndex: 'action', render: (value: string) => <Tag color="blue">{value}</Tag> },
+        { title: english ? 'Action' : '动作', dataIndex: 'action', render: (value: string) => <Tag title={value} color="blue">{terminalActionLabel(value, english)}</Tag> },
         { title: english ? 'Resource' : '资源', render: (_, item) => <span>{item.resource_type}<br /><Typography.Text code>{item.resource_id}</Typography.Text></span> },
         { title: english ? 'Project' : '项目', dataIndex: 'project_id', render: (value?: string) => value ? (projectNames.get(value) ?? (english ? 'Unavailable project' : '项目不可用')) : (english ? 'Organization' : '组织') },
         { title: english ? 'Actor' : '操作人', dataIndex: 'actor_id', render: (value: string) => actorLabel(value, organizationUsers.data, user, english) },

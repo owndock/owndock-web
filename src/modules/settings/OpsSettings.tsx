@@ -56,9 +56,9 @@ export function OpsSettings({english}:{english:boolean}) {
         </details>}
       </>}
     </Card>
-    <Card title={english ? 'System settings' : '系统配置中心'} extra={<Link to="/ops-center">{english ? 'Backup & health' : '备份与平台健康'}</Link>} loading={query.isPending}>
+    <Card title={english ? 'System settings' : '系统配置中心'} extra={<Link to="/ops-center">{english ? 'Disaster recovery' : '灾备中心'}</Link>} loading={query.isPending}>
     {query.isError ? <Alert type="warning" title={english ? 'Operations unavailable' : '运维服务暂不可用'}/> : policy ?
-      <Form key={policy.version} layout="vertical" initialValues={policy} onFinish={(v:Policy)=>save.mutate({...v,version:policy.version})}>
+      <Form className="policy-fields" key={policy.version} layout="vertical" initialValues={policy} onFinish={(v:Policy)=>save.mutate({...v,version:policy.version})}>
         <Space wrap>
           <Tag>v{policy.version}</Tag>
           {offline ? <Tag color="red">{english ? 'Offline' : '服务离线'}</Tag> : query.data?.applied_version===policy.version ? <Tag color="green">{english ? 'Applied' : '已生效'}</Tag> : <Tag color="orange">{english ? 'Applying' : '等待生效'}</Tag>}

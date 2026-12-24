@@ -1,3 +1,10 @@
+import { DrillHistory, splitDrills } from './DrillHistory'
+import { DisasterRecovery, admissionLabels } from './DisasterRecovery'
+import { RecoveryPanel } from './RecoveryPanel'
+import { DatabasePlan } from './DatabasePlan'
+import { useState } from 'react'
+import { Select } from '../../shared/ui/Select'
+import { PairRoutes } from './PairRoutes'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Alert, Button, Card, Progress, Popconfirm, Space, Table, Tag, Typography } from 'antd'
 import { useTranslation } from 'react-i18next'
@@ -20,10 +27,14 @@ export function OpsCenterPage() {
       return data
     },
   })
+  const [source, setSource] = useState<string>()
   const job = useMutation({
-    mutationFn: async (snapshot?: string) => {
+    onSuccess: () => query.refetch(),
+    mutationFn: async (request?: string | { name: string; snapshot?: string }) => {
       const { data, error } = await apiClient.POST('/api/v1/ops-center', {
-        body: snapshot ? { action: 'restore', snapshot } : { action: 'backup' },
+        body: typeof request === 'object'
+          ? { action: request.snapshot ? 'db_restore' : 'db_backup', ...request }
+          : request ? { action: 'restore', snapshot: request } : { action: 'backup' },
       })
       if (!data || error) throw new Error()
     },
@@ -51,21 +62,47 @@ export function OpsCenterPage() {
   const direction = (src?: string) => src === 'local' ? (english ? 'Local → Aliyun' : '本地 → 阿里云') : (english ? 'Aliyun → Local' : '阿里云 → 本地')
   const fleet=query.data?.placement
   const locked=placement.isPending || (placement.isSuccess && placement.submittedAt>(fleet?.updated??0)*1000)
-  const info = query.data
+  const info = query.data && splitDrills(query.data)
   if (user?.role !== 'owner' || query.isError) return <Alert type="warning" title={english ? 'Backup service unavailable or access denied.' : '备份服务未启用或你没有权限。'} />
   if (!info) return <Card loading />
+  const pair = Object.entries(info.probes).filter(([name]) => name.startsWith('pair/'))
+  const pairLabels: Record<string, string> = {
+    replica: english ? 'Primary replica' : '主副本',
+    link: english ? 'Peer connection' : '节点互联',
+    stage: english ? 'Volume export' : '存储卷导出',
+    backup: english ? 'Backup verification' : '备份校验',
+  }
   const stale = query.dataUpdatedAt / 1000 - info.updated > 90
   const busy = stale || job.isPending || info.jobs.some(j => j.state === 'running') ||
     (job.isSuccess && job.submittedAt > info.updated * 1000)
+  const engines: Record<string, string> = { mysql: 'MySQL', postgres: 'PostgreSQL', mongo: 'MongoDB' }
+  const entries = Object.entries(info.databases ?? {})
+  const archived = new Map(info.recovery?.windows?.filter(w=>w.expires>info.updated && !info.databases?.[w.source]).map(w=>[w.source,w.engine]))
+  const selected = source && info.databases?.[source]
+  const cloudBackup = 'Offsite backup' in info.probes
+  const probeNames: Record<string, string> = english ? {} : { 'Memory reserve':'内存预留','Disk reserve':'磁盘预留','Replica redundancy':'双节点冗余','Alternate ingress':'备用私网入口', Approvals: '审批提醒', 'Private routes': '私网入口', 'Volume sync': '存储卷同步', 'Cloud hosts': '云主机', 'Cloud audit': '审计归档', 'Offsite backup': '异地备份', 'Build Worker': '构建节点' }
   const states: Record<string,string> = english ? {} : { running: '执行中', ok: '成功', interrupted: '中断', failed: '失败', expired: '已过期' }
-  return <Space orientation="vertical" size="large" style={{ width: '100%' }}>
-    <Typography.Title level={2}>{english ? 'Backup & platform health' : '备份与平台健康'}</Typography.Title>
+  Object.assign(states,admissionLabels(english))
+  return <Space className="operations-center" orientation="vertical" size="large" style={{ width: '100%' }}>
+    <Typography.Title level={2}>{english ? 'Disaster recovery' : '灾备中心'}</Typography.Title>
+    {'Memory reserve' in info.probes && <DisasterRecovery info={info} english={english} stale={stale} />}
+    {Boolean(info.drills?.length) && <DrillHistory info={info} english={english} />}
+    {info.pairs && <PairRoutes alternate={!stale && info.probes['Alternate ingress']===0} catalog={info.pairs} english={english} stale={stale || query.dataUpdatedAt / 1000 - info.pairs.updated > 45} refresh={() => void query.refetch()} />}
     {stale && <Alert type="error" title={english ? 'Worker offline. Showing last results.' : '监控任务已离线，以下为上次检查结果。'} />}
     <Card title={english ? 'Platform health' : '平台健康'} extra={date(info.updated)}>
-      <Space wrap>{Object.entries(info.probes).filter(([name]) => !name.startsWith("Disk ·")).map(([name, n]) =>
-        <Tag key={name} color={!n ? 'green' : n < 3 ? 'orange' : 'red'}>{name} · {n ? (english ? 'Failed' : '异常') : (english ? 'Healthy' : '正常')}</Tag>)}</Space>
+      <Space wrap>{Object.entries(info.probes).filter(([name]) => !name.startsWith("Disk ·") && !name.startsWith("pair/")).map(([name, n]) =>
+        <Tag key={name} color={!n ? 'green' : n < 3 ? 'orange' : 'red'}>{probeNames[name] ?? name} · {n ? (english ? 'Failed' : '异常') : (english ? 'Healthy' : '正常')}</Tag>)}</Space>
       {!info.settings && <p>{english ? 'Feishu notifications' : '飞书通知'} · {info.delivered} {english ? 'sent' : '已发送'} · {info.pending} {english ? 'queued' : '待发送'}</p>}
     </Card>
+    {pair.length > 0 && <Card title={english ? 'Dual-node service' : '双节点服务'} extra={date(info.updated)}>
+      <Space wrap>{pair.map(([key, failures]) => {
+        const [, kind, host] = key.split('/')
+        const status = stale ? (english ? 'Stale' : '数据过期') : failures ? (english ? 'Check required' : '待检查') : (english ? 'Healthy' : '正常')
+        return <Tag key={key} color={stale ? 'default' : failures ? 'red' : 'green'}>
+          {host} · {pairLabels[kind ?? ''] ?? kind} · {status}
+        </Tag>
+      })}</Space>
+    </Card>}
     {!info.settings && <Card title={english ? 'Service migrations' : '服务迁移'}>
       {info.migration_plan && <Space wrap>
         <Typography.Text strong>{info.migration_plan} · {direction(info.migration_source)}</Typography.Text>
@@ -125,21 +162,57 @@ export function OpsCenterPage() {
           </div>)}
       </div>
     </Card>
+    {(cloudBackup || entries.length > 0) && <Card title={english ? 'Application databases' : '业务数据库'}>
+      <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+        <Space wrap>
+          <DatabasePlan english={english} busy={busy} refresh={() => void query.refetch()} />
+          {selected && source && <DatabasePlan key={source+selected.version} entry={{ ...selected, name:source }} english={english} busy={busy} refresh={() => void query.refetch()} />}
+        </Space>
+        {entries.length || archived.size ? <Space wrap>
+          <Select<string> searchable style={{ width: 260, maxWidth: '100%' }} allowClear
+            placeholder={english ? 'Search databases' : '搜索业务数据库'} value={source ?? null} onChange={setSource}
+            options={[...entries.map(([value, db]) => ({ value, label: value + ' · ' + engines[db.engine] })),
+              ...Array.from(archived,([value,engine])=>({value,label:value+' · '+engines[engine]+(english?' · Archive only':' · 仅归档')}))]} />
+          {selected && <Tag>{selected.scheduled && String(selected.hour).padStart(2,'0')+':00 UTC · '}{selected.days}{english?' days · ':' 天 · '}{selected.scheduled ? (english ? 'Daily' : '每日自动备份') : (english ? 'Manual' : '手动备份')}</Tag>}
+          {source && !selected && <Tag>{english?'Recovery only':'仅可恢复'}</Tag>}
+          <Button type="primary" disabled={busy || !selected} onClick={() => source && job.mutate({ name: source })}>
+            {english ? 'Back up database' : '备份数据库'}
+          </Button>
+        </Space> : <Alert type="info" showIcon title={english ? 'No databases registered' : '尚未登记业务数据库'}
+          description={english ? 'Register a database to set up a schedule.' : '点击“登记数据库”选择备份类型和计划。'} />}
+        <Typography.Text type="secondary">{english ? 'MySQL (InnoDB), PostgreSQL and MongoDB replica sets. Offsite copies are encrypted. Restore checks use isolated instances and never overwrite live data.' : '支持 MySQL（InnoDB）、PostgreSQL 和 MongoDB 副本集。新快照按计划加密异地保存。恢复验证使用隔离实例，不覆盖线上数据。'}</Typography.Text>
+        {info.jobs.some(r => r.source) && <Table dataSource={info.jobs.filter(r => r.source && !['db_replay','db_start','db_stop','db_delete'].includes(r.action) && (!source || source === r.source))}
+          rowKey={r => [r.source,r.started,r.action].join('-')} scroll={{ x: 780 }} pagination={{ pageSize: 5 }} columns={[
+            { title: english ? 'Database' : '数据库', render: (_,r) => <Space wrap>{r.source}<Tag>{engines[r.engine ?? '']}</Tag></Space> },
+            { title: english ? 'Started' : '开始时间', dataIndex: 'started', render: date },
+            { title: english ? 'Operation' : '操作', render: (_,r) => r.action === 'db_plan' ? (english ? 'Plan' : '备份计划') : r.action === 'db_restore' ? (english ? 'Restore check' : '恢复验证') : (english ? 'Backup' : '备份') },
+            { title: english ? 'State' : '状态', render: (_,r) => <Tag color={r.state === 'ok' ? 'green' : r.state === 'running' ? 'blue' : 'default'}>{states[r.state] ?? r.state}</Tag> },
+            { title: english ? 'Snapshot' : '快照', render: (_,r) => r.snapshot ? <Typography.Text copyable={{ text: r.snapshot }}>{r.snapshot?.slice(0,10)}</Typography.Text> : '—' },
+            { title: english ? 'Size' : '大小', render: (_,r) => r.size ? (r.size/1048576).toFixed(2)+' MiB' : '—' },
+            { title: english ? 'Verification' : '验证', render: (_,r) => r.action === 'db_backup' && r.state === 'ok' && r.source && info.databases?.[r.source]?.engine === r.engine ?
+              <Popconfirm title={english ? 'Restore this offsite copy in isolation?' : '从异地副本恢复到临时实例并校验？'}
+                onConfirm={() => r.source && job.mutate({ name: r.source, snapshot: r.snapshot })}>
+                <Button disabled={busy}>{english ? 'Verify restore' : '验证恢复'}</Button>
+              </Popconfirm> : r.records ? r.records + (r.engine === 'mongo' ? (english ? ' collections' : ' 个集合') : (english ? ' tables' : ' 张表')) : '—' },
+          ]} />}
+      </Space>
+    </Card>}
+    <RecoveryPanel key={source ?? ''} info={info} source={source} english={english} busy={busy} refresh={()=>void query.refetch()} />
     <Card title={info.settings ? (english ? 'Local database backups' : '本地数据库备份') : english ? 'Encrypted offsite backups' : '异地加密备份'} extra={<Button type="primary" disabled={busy} onClick={() => job.mutate(undefined)}>{english ? 'Back up now' : '立即备份'}</Button>}>
       {info.settings ? <p>{info.settings.automatic ? (english ? 'Next backup · ' : '下次备份 · ')+date(info.next_backup) : (english ? 'Manual backups only' : '仅手动备份')}</p> : <>
       <p>{english ? 'Next backup' : '下次备份'} {date(info.next_backup)} · {english ? 'Every 24 hours while online' : '在线时每 24 小时一次'}</p>
-      <p>{english ? 'MongoDB, two local registries and managed local and Aliyun volumes. Keep the last 7 verified snapshots, plus 4 weekly and 3 monthly copies.' : '备份数据库、两个本地镜像仓库和本地及阿里云受管卷。保留最近 7 份验证成功的快照，另保留 4 周和 3 个月的代表快照。'}</p>
+      {cloudBackup ? <p>{english ? 'Cloud backups include MongoDB, control configuration, both registries and managed volumes on the control host. Encrypted copies are retained for about 14 days. Configure peer volume sync separately.' : '云端备份包含数据库、控制服务配置、两个镜像仓库和控制主机的受管卷。加密副本保留约 14 天。对端卷单独配置增量同步。'}</p> : <p>{english ? 'MongoDB, two local registries and managed local and Aliyun volumes. Keep the last 7 verified snapshots, plus 4 weekly and 3 monthly copies.' : '备份数据库、两个本地镜像仓库和本地及阿里云受管卷。保留最近 7 份验证成功的快照，另保留 4 周和 3 个月的代表快照。'}</p>}
       </>}
       {job.isError && <Alert type="error" title={english ? 'Request failed. Check worker and retry.' : '提交失败，请检查任务状态后重试。'} />}
       {job.isSuccess && busy && <Alert type="info" title={english ? 'Request accepted' : '任务已提交'} />}
-      <Table dataSource={info.jobs} rowKey="started" scroll={{ x: 760 }} columns={[
+      <Table dataSource={info.jobs.filter(r => !r.source)} rowKey="started" scroll={{ x: 760 }} columns={[
         { title: english ? 'Started' : '开始时间', dataIndex: 'started', render: date },
         { title: english ? 'Task' : '任务', render: (_, r) => r.action === 'restore' ? (english ? 'Restore test' : '恢复验证') : r.actor === 'timer' ? (english ? 'Scheduled' : '自动备份') : (english ? 'Manual' : '手动备份') },
-        { title: english ? 'Status' : '状态', render: (_, r) => <Tag color={r.state === 'ok' ? 'green' : r.state === 'running' ? 'blue' : 'red'}>{english ? r.state : states[r.state]}</Tag> },
-        { title: english ? 'Snapshot' : '快照', render: (_, r) => r.snapshot.slice(0, 10) || '—' },
+        { title: english ? 'Status' : '状态', render: (_, r) => <Tag color={r.state === 'ok' ? 'green' : r.state === 'running' ? 'blue' : 'red'}>{states[r.state] ?? r.state}</Tag> },
+        { title: english ? 'Snapshot' : '快照', render: (_, r) => r.snapshot?.slice(0, 10) || '—' },
         { title: english ? 'Size' : '大小', render: (_, r) => r.size ? (r.size / 1048576).toFixed(2) + ' MiB' : '—' },
         { title: english ? 'Verification' : '验证', render: (_, r) => r.action === 'backup' && r.state === 'ok' ?
-          <Popconfirm title={english ? 'Restore to a temporary database and delete it after verification?' : '恢复到临时库并核对数据？验证后自动删除临时库。'} onConfirm={() => job.mutate(r.snapshot)}>
+          <Popconfirm title={english ? 'Verify this snapshot in isolation? Live data will stay unchanged.' : '在隔离环境校验这份快照？不会覆盖当前数据。'} onConfirm={() => job.mutate(r.snapshot)}>
             <Button disabled={busy}>{english ? 'Verify restore' : '验证恢复'}{r.records > 0 && (english ? ' · ' + r.records + ' volumes' : ' · ' + r.records + ' 个卷')}</Button>
           </Popconfirm> : r.records ? r.records + (english ? ' records' : ' 条记录') : '—' },
       ]} />

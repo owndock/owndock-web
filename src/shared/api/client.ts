@@ -1,4 +1,3 @@
-import { workspaceBase } from '../../shared/config/workspace'
 import createClient, { type Middleware } from 'openapi-fetch'
 
 import { clearSession, getSession } from '../../modules/identity/session'
@@ -21,5 +20,5 @@ const requestMiddleware: Middleware = {
 
 const sameOriginFetch: typeof fetch = (input, init) => globalThis.fetch(input, init)
 
-export const apiClient = createClient<paths>({ baseUrl: (globalThis.location?.origin ?? 'http://localhost') + workspaceBase, fetch: sameOriginFetch })
+export const apiClient = createClient<paths>({ baseUrl: (globalThis.location?.origin ?? 'http://localhost'), fetch: sameOriginFetch })
 apiClient.use(requestMiddleware)

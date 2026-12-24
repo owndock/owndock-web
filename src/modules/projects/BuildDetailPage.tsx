@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Card, Descriptions, Empty, Input, Select, Space, Steps, Tag, Typography } from 'antd'
+import { App, Button, Card, Descriptions, Empty, Input, Space, Steps, Tag, Typography } from 'antd'
+import { Select } from '../../shared/ui/Select'
 import { ArrowLeft, RefreshCw } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -18,6 +19,7 @@ export function BuildDetailPage() {
   const navigate = useNavigate()
   const { search } = useLocation()
   const [stage, setStage] = useState<string>()
+  const [wrapLines, setWrapLines] = useState(true)
   const [keyword, setKeyword] = useState('')
   const access = useProjectAccess(projectId ?? '')
   const { message, modal } = App.useApp()
@@ -100,7 +102,7 @@ export function BuildDetailPage() {
     setKeyword('')
     document.getElementById(index === checks.length+4 ? 'delivery-runs' : 'pipeline-logs')?.scrollIntoView({block:'start'})
   }
-  return <div className="page-stack"><header className="page-heading"><div><Button type="link" icon={<ArrowLeft size={15} />} onClick={() => void navigate(`/projects/${projectId}/builds${search}`)}>{english ? 'Builds' : '构建'}</Button><p className="page-kicker">{english ? 'Build details' : '构建详情'}</p><Typography.Title>{buildId.slice(0, 16)}</Typography.Title><Typography.Paragraph type="secondary">{english ? 'View build settings, source revision, and logs.' : '查看构建设置、代码版本和日志。'}</Typography.Paragraph></div><Space><Button icon={<RefreshCw size={15} />} loading={build.isFetching || logs.isFetching} onClick={() => void Promise.all([build.refetch(), logs.refetch(), ...(automatic ? [deployments.refetch()] : [])])}>{english ? 'Refresh' : '刷新'}</Button>{canOperate && active && <Button danger loading={cancel.isPending} onClick={() => modal.confirm({ title: english ? 'Cancel this Build?' : '取消此构建？', content: english ? 'The build will stop and clean up.' : '构建会停止并清理现场。', okButtonProps: { danger: true }, onOk: async () => { await cancel.mutateAsync() } })}>{english ? 'Cancel' : '取消'}</Button>}{canOperate && item?.status === 'failed' && <Button type="primary" loading={retry.isPending} onClick={() => modal.confirm({ title: english ? 'Retry this Build?' : '重试此构建？', content: english ? 'A new build will use the same settings and source revision.' : '新构建会使用相同的设置和代码版本。', onOk: () => retry.mutateAsync() })}>{english ? 'Retry' : '重试'}</Button>}</Space></header>
+  return <div className="page-stack build-detail"><header className="page-heading"><div><Button type="link" icon={<ArrowLeft size={15} />} onClick={() => void navigate(`/projects/${projectId}/builds${search}`)}>{english ? 'Builds' : '构建'}</Button><p className="page-kicker">{english ? 'Build details' : '构建详情'}</p><Typography.Title>{buildId.slice(0, 16)}</Typography.Title><Typography.Paragraph type="secondary">{english ? 'View build settings, source revision, and logs.' : '查看构建设置、代码版本和日志。'}</Typography.Paragraph></div><Space><Button icon={<RefreshCw size={15} />} loading={build.isFetching || logs.isFetching} onClick={() => void Promise.all([build.refetch(), logs.refetch(), ...(automatic ? [deployments.refetch()] : [])])}>{english ? 'Refresh' : '刷新'}</Button>{canOperate && active && <Button danger loading={cancel.isPending} onClick={() => modal.confirm({ title: english ? 'Cancel this Build?' : '取消此构建？', content: english ? 'The build will stop and clean up.' : '构建会停止并清理现场。', okButtonProps: { danger: true }, onOk: async () => { await cancel.mutateAsync() } })}>{english ? 'Cancel' : '取消'}</Button>}{canOperate && item?.status === 'failed' && <Button type="primary" loading={retry.isPending} onClick={() => modal.confirm({ title: english ? 'Retry this Build?' : '重试此构建？', content: english ? 'A new build will use the same settings and source revision.' : '新构建会使用相同的设置和代码版本。', onOk: () => retry.mutateAsync() })}>{english ? 'Retry' : '重试'}</Button>}</Space></header>
     {item && <Card title={english ? 'Pipeline' : '流水线进度'}>
       {item.configuration_snapshot.pipeline?.approval && <Space wrap style={{marginBottom:16}}>
         <Tag color={item.approved_by ? 'green' : 'orange'}>{item.approved_by ? (english ? 'Approved' : '已批准') : item.status === 'queued' ? (english ? 'Awaiting approval' : '等待审批') : (english ? 'Not approved' : '未批准')}</Tag>
@@ -143,16 +145,16 @@ export function BuildDetailPage() {
         <Link to={`/logs?${new URLSearchParams({ project_id: projectId, application_id: item.application_id, deployment_id: d.id })}`}>{english ? 'Runtime logs' : '运行日志'}</Link>
       </>}</Space></div>})}
     </Card>}
-    <Card id="pipeline-logs" title={english ? 'Redacted Build logs' : '脱敏构建日志'} extra={<Space><Tag>{visible.length} / {entries.length}</Tag>{lastLogPage?.complete && <Tag color="success">{english ? 'Complete' : '已完成'}</Tag>}{logs.data?.pages.some((page) => page.truncated) && <Tag color="warning">{english ? 'Truncated' : '已截断'}</Tag>}</Space>}>
+    <Card id="pipeline-logs" title={english ? 'Redacted Build logs' : '脱敏构建日志'} extra={<Space wrap><Button size="small" aria-pressed={wrapLines} type={wrapLines ? 'primary' : 'default'} onClick={() => setWrapLines(value => !value)}>{english ? 'Wrap lines' : '自动换行'}</Button><Tag>{visible.length} / {entries.length}</Tag>{lastLogPage?.complete && <Tag color="success">{english ? 'Complete' : '已完成'}</Tag>}{logs.data?.pages.some((page) => page.truncated) && <Tag color="warning">{english ? 'Truncated' : '已截断'}</Tag>}</Space>}>
       <Space wrap style={{ marginBottom: 12 }}>
-        <Select allowClear style={{ width: 160 }} aria-label={english ? 'Log stage' : '日志阶段'} placeholder={english ? 'All stages' : '全部阶段'} value={stage} onChange={setStage}
+        <Select searchable allowClear style={{ width: 160 }} aria-label={english ? 'Log stage' : '日志阶段'} placeholder={english ? 'All stages' : '全部阶段'} value={stage} onChange={setStage}
           options={[...Object.entries(stages).map(([value, label]) => ({ value, label })),
             ...(item?.configuration_snapshot.pipeline?.checks ?? []).map(name => ({value:'check:'+name,label:stages.check+' · '+name}))]} />
         {stage?.startsWith('check:') && <Button loading={exportCheck.isPending} onClick={() => exportCheck.mutate(stage.slice(6))}>{english ? 'Download check log' : '下载阶段日志'}</Button>}
         <Input allowClear aria-label={english ? 'Search logs' : '搜索日志'} placeholder={english ? 'Search loaded logs' : '搜索已加载的日志'} value={keyword} onChange={e => setKeyword(e.target.value)} />
         <Typography.Text type="secondary">{english ? 'Latest 2,000 matches' : '最近 2000 条匹配日志'}</Typography.Text>
       </Space>
-      <div className="build-log-output"  style={{ maxHeight: 560, overflow: 'auto', background: '#0b1020', color: '#d7e1f5', padding: 16, borderRadius: 8, fontFamily: 'ui-monospace, monospace' }}>{visible.map((entry) => <div key={entry.sequence}><Typography.Text style={{ color: '#7dd3fc' }}>{String(entry.sequence).padStart(5, '0')} [{stages[entry.stage]}]</Typography.Text> <span>{entry.message}</span></div>)}{!logs.isPending && visible.length === 0 && <Empty description={logs.isError ? logs.error.message : (english ? 'No matching logs' : '暂无匹配日志')} />}</div></Card>
+      <div className="build-log-output" tabIndex={0} role="region" aria-label={english ? 'Build log output' : '构建日志内容'} data-wrap={wrapLines}>{visible.map((entry) => <div key={entry.sequence}><Typography.Text className="log-prefix">{String(entry.sequence).padStart(5, '0')} [{stages[entry.stage]}]</Typography.Text> <span>{entry.message}</span></div>)}{!logs.isPending && visible.length === 0 && <Empty description={logs.isError ? logs.error.message : (english ? 'No matching logs' : '暂无匹配日志')} />}</div></Card>
   </div>
 }
 

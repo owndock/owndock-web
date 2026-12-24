@@ -1,11 +1,12 @@
-import { projectsQuery } from '../../modules/projects/queries'
+import '../../design-system/business.css'
+import { ProjectPicker } from './ProjectPicker'
+import { useSelectedResource } from '../../shared/ui/resourcePages'
 import { DeploymentNotifications } from "../../modules/projects/DeploymentNotifications"
-import { multiWorkspace, workspaceBase } from '../../shared/config/workspace'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Dropdown, Layout, Menu, Modal, Select, Result, Space, Spin, Typography } from 'antd'
+import { Button, Dropdown, Layout, Menu, Modal, Result, Space, Spin, Typography } from 'antd'
 import {
   PanelLeftClose, PanelLeftOpen, Star, SquareTerminal, ListChecks, DatabaseBackup, Container, Activity, AppWindow, BellRing, Boxes, ChevronDown, FileText, FolderKanban, Gauge, GitBranch, Hammer, HardDrive,
-  KeyRound, Layers3, LayoutDashboard, Library, LogOut, PackageCheck, Rocket, Route, ScrollText, Server, Settings, ShieldCheck, Tags, Target, Users, Workflow, Wrench,
+  KeyRound, Layers3, LayoutDashboard, Library, LogOut, PackageCheck, Rocket, ScrollText, Server, Settings, ShieldCheck, Tags, Target, Users, Workflow, Wrench,
 } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -36,8 +37,12 @@ function saveMenu(key: string, items: string[]) {
 
 export function AppShell() {
   const { user } = useAuth()
-  const scope = JSON.stringify([workspaceBase, user?.organization_id, user?.id])
+  const scope = JSON.stringify(['', user?.organization_id, user?.id])
   return <WorkspaceShell key={scope} scope={'owndock.menu.' + scope} />
+}
+
+function projectPath(id: string, section: string) {
+  return '/projects/' + encodeURIComponent(id) + (section === 'project-overview' ? '' : '/' + section)
 }
 
 function WorkspaceShell({ scope }: { scope: string }) {
@@ -50,13 +55,13 @@ function WorkspaceShell({ scope }: { scope: string }) {
   const backendVersion = useQuery(backendVersionQuery())
   const pathSegments = location.pathname.split('/').filter(Boolean)
   const selectedKey = projectId
-    ? pathSegments[2] ?? 'project-overview'
+    ? (['environments','application-routes'].includes(pathSegments[2] ?? '') ? 'applications' : pathSegments[2] ?? 'project-overview')
     : pathSegments[0] === 'projects'
       ? 'projects'
       : pathSegments[0] === 'overview' ? 'organization-overview' : pathSegments[0] ?? 'organization-overview'
 
-  const projects = useQuery({ ...projectsQuery(), enabled: backendVersion.isSuccess && supportsApiContract(backendVersion.data.api_contract_version) })
-  const project = projects.data?.find(item => item.id === projectId)
+  const selectedProject = useSelectedResource({ kind: 'projects' }, backendVersion.isSuccess && supportsApiContract(backendVersion.data.api_contract_version) ? projectId ?? '' : '')
+  const project = selectedProject.data && 'name' in selectedProject.data ? selectedProject.data : undefined
   const admin = user?.role === 'owner'
   const infra = admin || user?.role === 'maintainer'
   const [folded, setFolded] = useState(() => readMenu(scope + '.folded'))
@@ -82,7 +87,7 @@ function WorkspaceShell({ scope }: { scope: string }) {
   const local = (key: string, Icon: typeof Boxes, label: string) => ({
     ...link(key, Icon, label),
     onClick: () => projectId
-      ? void navigate('/projects/' + encodeURIComponent(projectId) + '/' + key)
+      ? void navigate(projectPath(projectId, key))
       : setDestination({ key, label }),
   })
   const group = (label: string, children: ReturnType<typeof link>[]) => ({ type:'group' as const, label, children })
@@ -90,25 +95,22 @@ function WorkspaceShell({ scope }: { scope: string }) {
     group(t('nav.workspace'), [
       link('organization-overview', LayoutDashboard, t('nav.overview'), '/overview'),
       link('projects', FolderKanban, t('nav.projects')),
-      ...(projectId ? [link('project-overview', Boxes, t('nav.projectOverview'), '/projects/' + projectId)] : []),
+      local('project-overview', Boxes, t('nav.projectOverview')),
     ]),
-    group(english ? 'Applications' : '应用中心', [
+    group(english ? 'Application center' : '应用中心', [
       local('applications', AppWindow, t('nav.applications')),
-      link('templates', Library, t('nav.templates')),
-      local('environments', Layers3, t('nav.environments')),
-      local('application-routes', Route, t('nav.routes')),
+      local('releases', Tags, t('nav.releases')),
+      local('deployments', Rocket, t('nav.deployments')),
     ]),
     group('CI/CD', [
-      link('cicd', Workflow, english ? 'CI/CD overview' : 'CI/CD 总览'),
+      link('cicd', Workflow, t('nav.cicd')),
       local('build-configurations', Workflow, t('nav.pipelines')),
       local('repositories', GitBranch, t('nav.repositories')),
-      local('builds', Hammer, english ? 'Build history' : '构建历史'),
-      local('deployments', Rocket, t('nav.deployments')),
-      local('releases', Tags, t('nav.releases')),
+      local('builds', Hammer, t('nav.builds')),
     ]),
     group(english ? 'Images' : '镜像中心', [
       local('registry', Boxes, t('nav.registry')),
-      local('artifacts', PackageCheck, english ? 'Artifacts' : '构建制品'),
+      local('artifacts', PackageCheck, t('nav.artifacts')),
     ]),
     group(english ? 'Infrastructure' : '基础设施', [
       local('containers', Container, t('nav.containerHealth')),
@@ -125,9 +127,9 @@ function WorkspaceShell({ scope }: { scope: string }) {
     ]),
     group(english ? 'Operations' : '运维中心', [
       ...(admin ? [link('tasks', ListChecks, english ? 'Background tasks' : '任务中心')] : []),
-      link('ops-tools', Wrench, english ? 'Diagnostics' : '诊断工具'),
-      link('terminal', SquareTerminal, english ? 'Terminal' : '在线终端'),
-      ...(admin ? [link('ops-center', DatabaseBackup, english ? 'Backup & health' : '备份与平台健康')] : []),
+      link('ops-tools', Wrench, t('nav.opsTools')),
+      link('terminal', SquareTerminal, t('nav.terminal')),
+      ...(admin ? [link('ops-center', DatabaseBackup, english ? 'Disaster recovery' : '灾备中心')] : []),
     ]),
     ...(projectId ? [group(t('nav.projectManagement'), [
       local('project-members', Users, t('nav.projectMembers')),
@@ -135,7 +137,8 @@ function WorkspaceShell({ scope }: { scope: string }) {
       local('security', ShieldCheck, t('nav.security')),
       local('project-settings', Settings, t('nav.projectSettings')),
     ])] : []),
-    group(english ? 'Organization' : '组织管理', [
+    group(english ? 'Platform management' : '平台管理', [
+      link('templates', Library, t('nav.templates')),
       ...(admin ? [link('members', Users, t('nav.members'))] : []),
       link('audit-events', ScrollText, t('nav.audit')),
       link('settings', Settings, t('nav.settings')),
@@ -167,12 +170,14 @@ function WorkspaceShell({ scope }: { scope: string }) {
           <img src="/favicon.svg" alt="" width="31" />
           <strong>OwnDock</strong>
         </button>
-        {!rail && <Select className="scope-picker" showSearch optionFilterProp="label"
-          aria-label={english ? 'Switch project' : '切换项目'}
-          prefix={<FolderKanban size={16} />} value={projectId || ''}
-          loading={projects.isLoading} popupMatchSelectWidth={260}
-          options={[{value:'',label:english ? 'All projects' : '全部项目'}, ...(projects.data ?? []).map(({id,name}) => ({value:id,label:name}))]}
-          onChange={switchProject} />}
+        {!rail && <button type="button" className="scope-picker" aria-haspopup="dialog"
+          title={project?.name ?? (english ? 'Choose a project' : '选择项目')}
+          aria-label={project ? (english ? 'Switch project, ' : '切换项目，') + project.name : (english ? 'Choose a project' : '选择项目')}
+          onClick={() => setDestination({ key: '', label: projectId ? (english ? 'Switch project' : '切换项目') : (english ? 'Choose a project' : '选择项目') })}>
+          <FolderKanban size={16} />
+          <span>{project?.name ?? (english ? 'Choose a project' : '选择项目')}</span>
+          <ChevronDown size={15} />
+        </button>}
         <div className="sidebar-scroll" ref={menu}>
           <Menu className="app-menu" mode="inline" selectedKeys={[selectedKey]} items={rail ? groups.flatMap(section => section.children.map(item => ({
             ...item, title: item.label, icon: <span title={item.label}>{item.icon}</span>,
@@ -199,25 +204,21 @@ function WorkspaceShell({ scope }: { scope: string }) {
           </button>}
         </div>
       </Sider>
-      <Modal open={!!destination} onCancel={() => setDestination(undefined)} footer={null}
-        title={(destination?.label ?? "") + (english ? ' · Choose a project' : ' · 选择项目')}>
-        {projects.isError ? <Button onClick={() => void projects.refetch()}>{t('common.retry')}</Button>
-          : projects.isPending || projects.data.length ? <Select showSearch optionFilterProp="label" style={{ width: '100%' }}
-              placeholder={english ? 'Search projects' : '搜索项目'} loading={projects.isPending}
-              options={(projects.data ?? []).map(({id,name}) => ({value:id,label:name}))}
-              onChange={(id: string) => {
-                if (destination) void navigate('/projects/' + encodeURIComponent(id) + '/' + destination.key)
+      <Modal open={!!destination} destroyOnHidden onCancel={() => setDestination(undefined)} footer={null}
+        title={destination?.key ? destination.label + (english ? ' · Choose a project' : ' · 选择项目') : destination?.label}>
+        {destination && <ProjectPicker current={projectId} switching={!destination.key} english={english}
+              onSelect={id => {
+                if (destination.key) void navigate(projectPath(id, destination.key))
+                else switchProject(id)
                 setDestination(undefined)
-              }} />
-          : <Button onClick={() => { setDestination(undefined); void navigate('/projects') }}>
-              {english ? 'No projects available · View projects' : '暂无可用项目，前往项目列表'}
-            </Button>}
+              }}
+              onBrowse={() => { setDestination(undefined); void navigate('/projects') }} />}
       </Modal>
       <Layout>
         <Header className="app-header">
           <div className="header-path">
             <Typography.Text type="secondary" className="header-eyebrow">
-              {project?.name ?? (workspaceBase ? (english ? 'CI/CD demo' : 'CI/CD 演示') : t('shell.organization'))}
+              {project?.name ?? t('shell.organization')}
             </Typography.Text>
             <span aria-hidden="true">/</span>
             <Typography.Text className="header-title">
@@ -244,11 +245,6 @@ function WorkspaceShell({ scope }: { scope: string }) {
             trigger={['click']}
             menu={{
               items: [
-                ...(multiWorkspace ? [{
-                  key: 'workspace',
-                  label: workspaceBase ? (english ? 'Switch to development' : '切换到开发') : (english ? 'Switch to CI/CD demo' : '切换到 CI/CD 演示'),
-                  onClick: () => window.location.assign(workspaceBase ? '/login' : '/demo/login'),
-                }] : []),
                 {
                   key: 'settings',
                   icon: <Settings size={15} />,

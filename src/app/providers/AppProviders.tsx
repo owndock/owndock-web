@@ -1,17 +1,26 @@
 import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { App as AntApp, ConfigProvider, theme } from 'antd'
+import { App as AntApp, ConfigProvider } from 'antd'
 import enUS from 'antd/locale/en_US'
 import zhCN from 'antd/locale/zh_CN'
 import type { PropsWithChildren } from 'react'
-import { useLayoutEffect, useState } from 'react'
+import { useLayoutEffect, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { consoleTheme } from '../../design-system/theme'
+import { colors } from '../../design-system/tokens.json'
 import { ThemeContext } from '../../shared/ui/ThemeToggle'
 import { AuthProvider } from '../../modules/identity/AuthContext'
 import { ApiError } from '../../shared/api/errors'
 
+const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+function subscribeMotion(callback: () => void) {
+  motion?.addEventListener('change', callback)
+  return () => motion?.removeEventListener('change', callback)
+}
+
 export function AppProviders({ children }: PropsWithChildren) {
   const { i18n } = useTranslation()
+  const reduced = useSyncExternalStore(subscribeMotion, () => motion?.matches ?? false)
   const [queryClient] = useState(createQueryClient)
 
   const [dark, setDark] = useState(() => {
@@ -20,33 +29,15 @@ export function AppProviders({ children }: PropsWithChildren) {
   useLayoutEffect(() => {
     const mode = dark ? 'dark' : 'light'
     document.documentElement.dataset.theme = mode
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0a101c' : '#f3f6fb')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', colors[mode].canvas)
     try { localStorage.setItem('owndock.theme', mode) } catch { /* Storage is optional. */ }
   }, [dark])
 
   return (
     <ConfigProvider
       locale={i18n.resolvedLanguage === 'en-US' ? enUS : zhCN}
-      theme={{
-        algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
-        token: {
-          colorPrimary: dark ? '#3986ff' : '#1762dc',
-          colorInfo: dark ? '#3986ff' : '#1762dc',
-          colorSuccess: '#17bf91',
-          colorBgLayout: dark ? '#0a101c' : '#f3f6fb',
-          colorBgContainer: dark ? '#111c2c' : '#ffffff',
-          colorBgElevated: dark ? '#19263a' : '#ffffff',
-          colorText: dark ? '#e7efff' : '#172941',
-          colorTextSecondary: dark ? '#a3b4cd' : '#526682',
-          colorTextPlaceholder: dark ? '#8b9fbf' : '#61748f',
-          colorTextDisabled: dark ? '#8093b1' : '#677996',
-          colorBorder: dark ? '#34455e' : '#cfdaeb',
-          colorBorderSecondary: dark ? '#233249' : '#dde5f0',
-          colorLink: dark ? '#70b2ff' : '#155ec7',
-          borderRadius: 8,
-          fontFamily: "Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-        },
-      }}
+      form={{ labelWrap: true, scrollToFirstError: { block: 'center', focus: true } }}
+      theme={consoleTheme(dark, reduced)}
     >
       <AntApp>
         <QueryClientProvider client={queryClient}>

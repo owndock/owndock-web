@@ -1,6 +1,7 @@
 import { platformOptions } from './platforms'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Form, Input, Modal, Segmented, Select, Space, Table, Tag, Typography } from 'antd'
+import { Alert, App, Button, Card, Form, Input, Modal, Segmented, Space, Table, Tag, Typography } from 'antd'
+import { Select } from '../../shared/ui/Select'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -63,8 +64,8 @@ export function InternalRegistry({ projectId }: { projectId: string }) {
     ? <Button type="primary" icon={<Plus size={15} />} onClick={() => setOpen(true)}>{english ? 'Upload an image' : '上传镜像'}</Button>
     : enabled ? <Tag>{english ? 'Viewer is read only' : '查看者只读'}</Tag> : null
   const imageReference = credential ? `${credential.server}/${credential.repository}:TAG` : ''
-  return <ResourceLayout title="Image registry" zhTitle="镜像仓库" description="Find images recorded by this project and trace them back to a build." zhDescription="查看项目记录的镜像，追溯对应的构建和制品。" query={query} actions={actions} refreshing={query.isFetching || images.isFetching || artifacts.isFetching} onRefresh={() => Promise.all([query.refetch(), images.refetch(), artifacts.refetch()])}>
-    <Card title={english ? 'Project images' : '项目镜像'} extra={<Input.Search allowClear placeholder={english ? 'Application, image or digest' : '搜索应用、镜像或摘要'} onChange={e => setFilter(e.target.value)} />}>
+  return <ResourceLayout titleKey="nav.registry" description="Find images recorded by this project and trace them back to a build." zhDescription="查看项目记录的镜像，追溯对应的构建和制品。" query={query} actions={actions} refreshing={query.isFetching || images.isFetching || artifacts.isFetching} onRefresh={() => Promise.all([query.refetch(), images.refetch(), artifacts.refetch()])}>
+    <Card className="registry-images" title={english ? 'Project images' : '项目镜像'} extra={<Input.Search allowClear placeholder={english ? 'Application, image or digest' : '搜索应用、镜像或摘要'} onChange={e => setFilter(e.target.value)} />}>
       {artifacts.isError ? <Alert type="error" title={artifacts.error.message} /> :
         <Table<Artifact> rowKey="id" dataSource={matches ?? []} loading={artifacts.isPending} scroll={{ x: 900 }} pagination={{ pageSize: 10 }} columns={[
           { title: english ? 'Application' : '应用', render: (_, item) => resourceName(applications.data, item.application_id, '—') },
@@ -100,7 +101,7 @@ export function InternalRegistry({ projectId }: { projectId: string }) {
     <Modal open={Boolean(importCandidate)} title={english ? 'Assign image to an Application' : '将镜像绑定到应用'} footer={null} destroyOnHidden onCancel={() => { setImportCandidate(undefined); importForm.resetFields() }}>
       <Form form={importForm} layout="vertical" onFinish={(body) => importImage.mutate(body)}>
         <Alert type="info" showIcon title={importCandidate?.repository} description={importCandidate ? `${importCandidate.digest.slice(0, 28)}…${importCandidate.tag ? ` · ${importCandidate.tag}` : ''}` : undefined} />
-        <Form.Item name="application_id" label={english ? 'Application' : '应用'} rules={[{ required: true }]} style={{ marginTop: 18 }}><Select showSearch optionFilterProp="label" loading={applications.isPending} options={(applications.data ?? []).map((item) => ({ value: item.id, label: item.name }))} /></Form.Item>
+        <Form.Item name="application_id" label={english ? 'Application' : '应用'} rules={[{ required: true }]} style={{ marginTop: 18 }}><Select remote={{ kind: 'applications', project: projectId }} loading={applications.isPending} options={(applications.data ?? []).map((item) => ({ value: item.id, label: item.name }))} /></Form.Item>
         <Form.Item name="target_platform" label={english ? 'Target platform' : '目标平台'} rules={[{ required: true }]}><Select options={platformOptions} /></Form.Item>
         <Typography.Paragraph type="secondary">{english ? 'This event can be assigned only once. The immutable digest, not its tag, becomes the deployable Artifact.' : '每个事件只能绑定一次；可部署制品使用不可变摘要，而不是 Tag。'}</Typography.Paragraph>
         <Button block type="primary" htmlType="submit" loading={importImage.isPending}>{english ? 'Verify digest and import' : '验证摘要并导入'}</Button>
@@ -131,7 +132,7 @@ export function Credentials({ projectId }: { projectId: string }) {
   }
   const combined: ResourceQuery = { isPending: registries.isPending || repositories.isPending, isError: registries.isError || repositories.isError, error: registries.error ?? repositories.error, refetch: async () => { await Promise.all([registries.refetch(), repositories.refetch()]) } }
   const actions = access.canMaintain ? <Button type="primary" icon={<Plus size={15} />} onClick={() => setOpen(true)}>{english ? 'Register credential' : '登记凭据'}</Button> : <Tag>{english ? 'Maintainer required' : '需要维护者权限'}</Tag>
-  return <ResourceLayout title="Credentials" zhTitle="凭据" description="Secret-safe credential metadata; secret values are never returned." zhDescription="仅显示安全凭据元数据，绝不返回 Secret 值。" query={combined} actions={actions}><Space orientation="vertical" size="large" style={{ width: '100%' }}><Typography.Title level={4}>Registry</Typography.Title><Table<RegistryCredential> rowKey="id" loading={registries.isPending} pagination={false} dataSource={registries.data ?? []} locale={emptyLocale()} columns={[
+  return <ResourceLayout titleKey="nav.credentials" description="Secret-safe credential metadata; secret values are never returned." zhDescription="仅显示安全凭据元数据，绝不返回 Secret 值。" query={combined} actions={actions}><Space orientation="vertical" size="large" style={{ width: '100%' }}><Typography.Title level={4}>Registry</Typography.Title><Table<RegistryCredential> rowKey="id" loading={registries.isPending} pagination={false} dataSource={registries.data ?? []} locale={emptyLocale()} columns={[
     { title: english ? 'Name' : '名称', dataIndex: 'name' }, { title: english ? 'Server' : '服务器', dataIndex: 'server' }, { title: english ? 'Mode' : '模式', dataIndex: 'authentication_mode', render: (value: string) => <Tag>{enumLabel(value, english)}</Tag> }, { title: english ? 'Configured' : '已配置', dataIndex: 'password_configured', render: (value: boolean) => value ? (english ? 'Yes' : '是') : (english ? 'No' : '否') }, { title: english ? 'Created' : '创建时间', dataIndex: 'created_at', render: dateTime },
   ]} /><Typography.Title level={4}>Repository</Typography.Title><Table<RepositoryCredential> rowKey="id" loading={repositories.isPending} pagination={false} dataSource={repositories.data ?? []} locale={emptyLocale()} columns={[
     { title: english ? 'Name' : '名称', dataIndex: 'name' }, { title: english ? 'Type' : '类型', dataIndex: 'type', render: (value: string) => <Tag>{enumLabel(value, english)}</Tag> }, { title: english ? 'Configured' : '已配置', dataIndex: 'secret_configured', render: (value: boolean) => value ? (english ? 'Yes' : '是') : (english ? 'No' : '否') }, { title: english ? 'Fingerprint' : '指纹', dataIndex: 'public_key_fingerprint', ellipsis: true }, { title: english ? 'Created' : '创建时间', dataIndex: 'created_at', render: dateTime },

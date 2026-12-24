@@ -1,4 +1,5 @@
-import { Checkbox, Form, Input, InputNumber, Select, Space, Typography } from 'antd'
+import { Checkbox, Form, Input, InputNumber, Space, Typography } from 'antd'
+import { Select } from '../../shared/ui/Select'
 import type { ProjectDeployment } from './api'
 
 type Policy = NonNullable<ProjectDeployment['rollout']>

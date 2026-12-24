@@ -1,5 +1,4 @@
-import { multiWorkspace, workspaceBase } from '../../shared/config/workspace'
-import { Alert, Button, Divider, Form, Input, Segmented, Typography } from 'antd'
+import { Alert, Button, Divider, Form, Input, Typography } from 'antd'
 import { ArrowRight, Boxes, ShieldCheck, Waypoints } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -10,7 +9,7 @@ import { AuthFrame } from './AuthFrame'
 import { useAuth } from './AuthContext'
 import { getOIDCLoginConfiguration, type LoginRequest, type OIDCLoginConfiguration } from './api'
 
-const oidcReturnPathKey = 'owndock.oidc.return-path' + workspaceBase
+const oidcReturnPathKey = 'owndock.oidc.return-path'
 
 function safeReturnPath(value: string | null | undefined) {
   return value && value.startsWith('/') && !value.startsWith('//') && value.length <= 2048 ? value : '/overview'
@@ -142,10 +141,6 @@ export function LoginPage() {
       }
     >
       <div className="auth-form-card">
-        {multiWorkspace && <Segmented block style={{ marginBottom: 20 }}
-          aria-label={english ? 'Workspace' : '工作区'}
-          options={[{ value: '/', label: english ? 'Development' : '开发' }, { value: '/demo/', label: english ? 'CI/CD demo' : 'CI/CD 演示' }]}
-          value={workspaceBase + '/'} onChange={(base) => window.location.assign(base + 'login')} />}
         <p className="auth-kicker">{english ? 'Welcome back' : '欢迎回来'}</p>
         <Typography.Title level={2}>{t('auth.login')}</Typography.Title>
         <Typography.Paragraph type="secondary">{t('auth.loginHint')}</Typography.Paragraph>

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Select, Space, Tag, Typography } from 'antd'
+import { Alert, App, Button, Space, Tag, Typography } from 'antd'
+import { Select } from '../../shared/ui/Select'
 import { useState } from 'react'
 import { getRegistrySchedule, updateRegistrySchedule, type RegistryScheduleRequest } from './api'
 import { dateTime } from './resourceHelpers'

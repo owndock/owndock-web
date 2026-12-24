@@ -1,4 +1,3 @@
-import { workspaceBase } from '../../shared/config/workspace'
 import { apiClient } from '../../shared/api/client'
 import { createApiError } from '../../shared/api/errors'
 import type { components } from '../../shared/api/generated/schema'
@@ -12,8 +11,8 @@ export async function createContainerTerminal(projectId: string, deploymentId: s
   return data
 }
 
-export async function createHostTerminal(managedHostId: string) {
-  const { data, error, response } = await apiClient.POST('/api/v1/managed-hosts/{managed_host_id}/terminal-sessions', { params: { path: { managed_host_id: managedHostId } } })
+export async function createHostTerminal(managedHostId: string, admin?: { password: string; totp: string }) {
+  const { data, error, response } = await apiClient.POST('/api/v1/managed-hosts/{managed_host_id}/terminal-sessions', { params: { path: { managed_host_id: managedHostId } }, ...(admin !== undefined ? { body: { mode: 'admin' as const, ...admin } } : {}) })
   if (!data) throw createApiError(error, response)
   return data
 }
@@ -26,7 +25,7 @@ export async function terminateTerminal(id: string) {
 
 export function terminalSocket(id: string) {
   const scheme = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const socket = new WebSocket(`${scheme}//${window.location.host}${workspaceBase}/api/v1/terminal-sessions/${encodeURIComponent(id)}:connect`, 'owndock.terminal.v1')
+  const socket = new WebSocket(`${scheme}//${window.location.host}/api/v1/terminal-sessions/${encodeURIComponent(id)}:connect`, 'owndock.terminal.v1')
   socket.binaryType = 'arraybuffer'
   return socket
 }

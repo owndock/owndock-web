@@ -44,7 +44,7 @@ export function metricsQueryFromSearch(search: URLSearchParams, now = new Date()
 
 export function serviceOverviewQueryFromSearch(search: URLSearchParams, now = new Date()): ServiceOverviewQuery {
   const query = metricsQueryFromSearch(search, now)
-  return { from: query.from, to: query.to, step: query.step }
+  return { from: query.from, to: query.to, step: query.step, ...(query.environment_id && { environment_id: query.environment_id }) }
 }
 
 export function localDateTimeValue(value: string) {

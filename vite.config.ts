@@ -27,17 +27,10 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       proxy: {
-        ...(environment.VITE_LOCAL_WORKSPACES === '1' ? {
-          '^/demo/api/': {
-            target: 'http://127.0.0.1:18000',
-            changeOrigin: true,
-            ws: true,
-            rewrite: (path: string) => path.slice('/demo'.length),
-          },
-        } : {}),
         '/api': {
           target: apiTarget,
-          changeOrigin: true,
+          // Terminal WebSockets compare the original Host (including port) with Origin.
+          changeOrigin: false,
           ws: true,
         },
         '/livez': {

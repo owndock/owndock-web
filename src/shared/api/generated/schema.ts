@@ -925,6 +925,23 @@ export interface paths {
         patch: operations["updateOrganizationSettings"];
         trace?: never;
     };
+    "/api/v1/terminal-totp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Manage the current owner's administrator terminal authenticator */
+        post: operations["manageTerminalTotp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/terminal-policy": {
         parameters: {
             query?: never;
@@ -3211,10 +3228,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** List logical environments in a project */
+        /** List application environments in a project */
         get: operations["listProjectEnvironments"];
         put?: never;
-        /** Create a logical environment */
+        /** Create an application environment */
         post: operations["createProjectEnvironment"];
         delete?: never;
         options?: never;
@@ -3900,7 +3917,7 @@ export interface components {
             organization_id: string;
             project_id?: string;
             /** @enum {string} */
-            kind: "container" | "host";
+            kind: "container" | "host" | "admin";
             actor_id: string;
             managed_host_id: string;
             runtime_target_id?: string;
@@ -5402,6 +5419,38 @@ export interface components {
             /** @description Must identify a Runtime Target in the same Project; it must be ready when the Deployment is created. */
             runtime_target_id: string;
         };
+        RecoveryItem: {
+            node?: string;
+            id: string;
+            source: string;
+            engine: string;
+            start: number;
+            end: number;
+            expires: number;
+            target: number;
+            state: string;
+        };
+        DatabasePlan: {
+            continuous?: boolean;
+            /** @enum {string} */
+            engine: "postgres" | "mysql" | "mongo";
+            database: string;
+            container: string;
+            user: string;
+            hour: number;
+            days: number;
+            scheduled: boolean;
+            version: number;
+        };
+        PairRule: {
+            key: string;
+            listen: number;
+            port: number;
+            health: string;
+            spare: boolean;
+            enabled: boolean;
+            version: number;
+        };
         OpsSettings: {
             version: number;
             automatic: boolean;
@@ -5738,6 +5787,8 @@ export interface components {
             start_period_seconds: number;
         };
         ManagedHost: {
+            /** @description Present in the Owner host list when a separate administrator SSH endpoint is configured. */
+            admin_terminal_configured?: boolean;
             id: string;
             organization_id: string;
             name: string;
@@ -5998,6 +6049,8 @@ export interface components {
             credential_ref: string;
         };
         ProjectEnvironment: {
+            application_id: string;
+            legacy_shared?: boolean;
             id: string;
             project_id: string;
             name: string;
@@ -6145,6 +6198,7 @@ export interface components {
             create_volumes?: string[];
             create_networks?: string[];
             steps: {
+                environment_id?: string;
                 application_id: string;
                 release_id: string;
                 bindings?: components["schemas"]["RuntimeBindings"];
@@ -6208,6 +6262,7 @@ export interface components {
             updated_at?: string;
         };
         CreateProjectEnvironmentRequest: {
+            application_id: string;
             name: string;
             /** @enum {string} */
             stage: "development" | "staging" | "production";
@@ -6552,6 +6607,8 @@ export interface components {
             };
             content: {
                 "application/json": {
+                    /** @description Empty on the last page. Omitted for legacy unpaged requests. */
+                    next_cursor?: string;
                     items: components["schemas"]["Project"][];
                 };
             };
@@ -6596,6 +6653,8 @@ export interface components {
             };
             content: {
                 "application/json": {
+                    /** @description Empty on the last page. Omitted for legacy unpaged requests. */
+                    next_cursor?: string;
                     items: components["schemas"]["ProductApplication"][];
                 };
             };
@@ -6640,6 +6699,8 @@ export interface components {
             };
             content: {
                 "application/json": {
+                    /** @description Empty on the last page. Omitted for legacy unpaged requests. */
+                    next_cursor?: string;
                     items: components["schemas"]["Release"][];
                 };
             };
@@ -6662,6 +6723,8 @@ export interface components {
             };
             content: {
                 "application/json": {
+                    /** @description Empty on the last page. Omitted for legacy unpaged requests. */
+                    next_cursor?: string;
                     items: components["schemas"]["Artifact"][];
                 };
             };
@@ -6718,6 +6781,8 @@ export interface components {
             };
             content: {
                 "application/json": {
+                    /** @description Empty on the last page. Omitted for legacy unpaged requests. */
+                    next_cursor?: string;
                     items: components["schemas"]["ApplicationRoute"][];
                 };
             };
@@ -6740,6 +6805,8 @@ export interface components {
             };
             content: {
                 "application/json": {
+                    /** @description Empty on the last page. Omitted for legacy unpaged requests. */
+                    next_cursor?: string;
                     items: components["schemas"]["SignatureTrustPolicy"][];
                 };
             };
@@ -6887,6 +6954,8 @@ export interface components {
             };
             content: {
                 "application/json": {
+                    /** @description Empty on the last page. Omitted for legacy unpaged requests. */
+                    next_cursor?: string;
                     items: components["schemas"]["RegistryCredential"][];
                 };
             };
@@ -6909,6 +6978,8 @@ export interface components {
             };
             content: {
                 "application/json": {
+                    /** @description Empty on the last page. Omitted for legacy unpaged requests. */
+                    next_cursor?: string;
                     items: components["schemas"]["RepositoryCredential"][];
                 };
             };
@@ -6931,6 +7002,8 @@ export interface components {
             };
             content: {
                 "application/json": {
+                    /** @description Empty on the last page. Omitted for legacy unpaged requests. */
+                    next_cursor?: string;
                     items: components["schemas"]["SourceRepository"][];
                 };
             };
@@ -6963,6 +7036,8 @@ export interface components {
             };
             content: {
                 "application/json": {
+                    /** @description Empty on the last page. Omitted for legacy unpaged requests. */
+                    next_cursor?: string;
                     items: components["schemas"]["BuildConfiguration"][];
                 };
             };
@@ -7135,6 +7210,8 @@ export interface components {
             };
             content: {
                 "application/json": {
+                    /** @description Empty on the last page. Omitted for legacy unpaged requests. */
+                    next_cursor?: string;
                     items: components["schemas"]["ManagedHost"][];
                 };
             };
@@ -7189,6 +7266,8 @@ export interface components {
             };
             content: {
                 "application/json": {
+                    /** @description Empty on the last page. Omitted for legacy unpaged requests. */
+                    next_cursor?: string;
                     items: components["schemas"]["RuntimeTarget"][];
                 };
             };
@@ -7221,6 +7300,8 @@ export interface components {
             };
             content: {
                 "application/json": {
+                    /** @description Empty on the last page. Omitted for legacy unpaged requests. */
+                    next_cursor?: string;
                     items: components["schemas"]["ProjectEnvironment"][];
                 };
             };
@@ -7263,6 +7344,8 @@ export interface components {
             };
             content: {
                 "application/json": {
+                    /** @description Empty on the last page. Omitted for legacy unpaged requests. */
+                    next_cursor?: string;
                     items: components["schemas"]["ProjectDeployment"][];
                 };
             };
@@ -7350,6 +7433,14 @@ export interface components {
         };
     };
     parameters: {
+        /** @description Case-insensitive literal substring of an ID or display field. Any picker parameter enables pagination in ascending ID order. */
+        PickerQuery: string;
+        /** @description Page size. Defaults to 30 for paged requests. Omit all picker parameters for legacy listing. */
+        PickerLimit: number;
+        /** @description Continuation from the same resource path and filters. */
+        PickerCursor: string;
+        /** @description Exact authorized ID for resolving a selected option. */
+        PickerID: string;
         /** @description Optional caller-provided request correlation identifier. */
         RequestID: string;
         ProjectID: string;
@@ -7540,6 +7631,7 @@ export interface operations {
     getServiceOverview: {
         parameters: {
             query: {
+                environment_id?: string;
                 from: string;
                 to: string;
                 /** @description Go-style duration between 10 seconds and 24 hours. */
@@ -7649,7 +7741,16 @@ export interface operations {
     };
     listServiceLevelObjectives: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Case-insensitive literal substring of an ID or display field. Any picker parameter enables pagination in ascending ID order. */
+                q?: components["parameters"]["PickerQuery"];
+                /** @description Page size. Defaults to 30 for paged requests. Omit all picker parameters for legacy listing. */
+                limit?: components["parameters"]["PickerLimit"];
+                /** @description Continuation from the same resource path and filters. */
+                cursor?: components["parameters"]["PickerCursor"];
+                /** @description Exact authorized ID for resolving a selected option. */
+                id?: components["parameters"]["PickerID"];
+            };
             header?: {
                 /** @description Optional caller-provided request correlation identifier. */
                 "X-Request-ID"?: components["parameters"]["RequestID"];
@@ -7668,10 +7769,13 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description Empty on the last page. Omitted for legacy unpaged requests. */
+                        next_cursor?: string;
                         items: components["schemas"]["ServiceLevelObjective"][];
                     };
                 };
             };
+            400: components["responses"]["APIError"];
             401: components["responses"]["APIError"];
             403: components["responses"]["APIError"];
         };
@@ -8662,7 +8766,18 @@ export interface operations {
     };
     listManagedHosts: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Restrict eligible options before pagination. */
+                eligibility?: "online" | "activeHost";
+                /** @description Case-insensitive literal substring of an ID or display field. Any picker parameter enables pagination in ascending ID order. */
+                q?: components["parameters"]["PickerQuery"];
+                /** @description Page size. Defaults to 30 for paged requests. Omit all picker parameters for legacy listing. */
+                limit?: components["parameters"]["PickerLimit"];
+                /** @description Continuation from the same resource path and filters. */
+                cursor?: components["parameters"]["PickerCursor"];
+                /** @description Exact authorized ID for resolving a selected option. */
+                id?: components["parameters"]["PickerID"];
+            };
             header?: {
                 /** @description Optional caller-provided request correlation identifier. */
                 "X-Request-ID"?: components["parameters"]["RequestID"];
@@ -8673,6 +8788,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["ManagedHostList"];
+            400: components["responses"]["APIError"];
             401: components["responses"]["APIError"];
             403: components["responses"]["APIError"];
             500: components["responses"]["APIError"];
@@ -8823,6 +8939,22 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        pairs?: {
+                            organization: string;
+                            updated: number;
+                            items: {
+                                key: string;
+                                project: string;
+                                application: string;
+                                environment: string;
+                                safe: boolean;
+                                local: boolean;
+                                peer: boolean;
+                                temporary: boolean;
+                                applied: number;
+                                rule?: components["schemas"]["PairRule"];
+                            }[];
+                        };
                         settings?: components["schemas"]["OpsSettings"];
                         applied_version?: number;
                         releases?: {
@@ -8925,7 +9057,21 @@ export interface operations {
                         probes: {
                             [key: string]: number;
                         };
-                        jobs: {
+                        recovery?: {
+                            retention_days?: number[];
+                            errors?: {
+                                [key: string]: number;
+                            };
+                            windows?: components["schemas"]["RecoveryItem"][];
+                            instances?: components["schemas"]["RecoveryItem"][];
+                        };
+                        databases?: {
+                            [key: string]: components["schemas"]["DatabasePlan"];
+                        };
+                        drills?: {
+                            node?: string;
+                            duration_ms?: number;
+                            finished?: number;
                             started: number;
                             state: string;
                             actor: string;
@@ -8933,6 +9079,22 @@ export interface operations {
                             action: string;
                             size: number;
                             records: number;
+                            source?: string;
+                            engine?: string;
+                        }[];
+                        jobs: {
+                            node?: string;
+                            duration_ms?: number;
+                            finished?: number;
+                            started: number;
+                            state: string;
+                            actor: string;
+                            snapshot: string;
+                            action: string;
+                            size: number;
+                            records: number;
+                            source?: string;
+                            engine?: string;
                         }[];
                     };
                 };
@@ -8951,7 +9113,13 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    action: "backup" | "restore" | "placement" | "traffic" | "migrate" | "cancel" | "configure";
+                    action: "backup" | "restore" | "db_backup" | "db_restore" | "db_plan" | "db_replay" | "db_stop" | "db_start" | "db_delete" | "placement" | "traffic" | "migrate" | "cancel" | "configure" | "pair";
+                    /** Format: int64 */
+                    target?: number;
+                    /** @enum {integer} */
+                    retention_days?: 1 | 7 | 14 | 30;
+                    plan?: components["schemas"]["DatabasePlan"];
+                    pair?: components["schemas"]["PairRule"];
                     settings?: components["schemas"]["OpsSettings"];
                     percent?: number;
                     name?: string;
@@ -9018,6 +9186,40 @@ export interface operations {
             415: components["responses"]["APIError"];
             422: components["responses"]["APIError"];
             500: components["responses"]["APIError"];
+        };
+    };
+    manageTerminalTotp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "status" | "bind" | "reset" | "confirm" | "unbind";
+                    /** Format: password */
+                    password?: string;
+                    code?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Only bind and reset return a temporary enrollment URI */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        bound: boolean;
+                        uri?: string;
+                    };
+                };
+            };
+            403: components["responses"]["APIError"];
         };
     };
     getOrganizationTerminalPolicy: {
@@ -9156,7 +9358,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        /** @description Omit for ordinary access. Administrator access requires an Owner, a separately configured pinned SSH endpoint and fresh account password verification. */
+        requestBody?: {
+            content: {
+                "application/json": {
+                    totp: string;
+                    /** @enum {string} */
+                    mode: "admin";
+                    /** Format: password */
+                    password: string;
+                };
+            };
+        };
         responses: {
             201: components["responses"]["TerminalCredentialResponse"];
             401: components["responses"]["APIError"];
@@ -9860,7 +10073,16 @@ export interface operations {
     };
     listProjects: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Case-insensitive literal substring of an ID or display field. Any picker parameter enables pagination in ascending ID order. */
+                q?: components["parameters"]["PickerQuery"];
+                /** @description Page size. Defaults to 30 for paged requests. Omit all picker parameters for legacy listing. */
+                limit?: components["parameters"]["PickerLimit"];
+                /** @description Continuation from the same resource path and filters. */
+                cursor?: components["parameters"]["PickerCursor"];
+                /** @description Exact authorized ID for resolving a selected option. */
+                id?: components["parameters"]["PickerID"];
+            };
             header?: {
                 /** @description Optional caller-provided request correlation identifier. */
                 "X-Request-ID"?: components["parameters"]["RequestID"];
@@ -9871,6 +10093,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["ProjectList"];
+            400: components["responses"]["APIError"];
             401: components["responses"]["APIError"];
             403: components["responses"]["APIError"];
             500: components["responses"]["APIError"];
@@ -9998,7 +10221,16 @@ export interface operations {
     };
     listProjectApplications: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Case-insensitive literal substring of an ID or display field. Any picker parameter enables pagination in ascending ID order. */
+                q?: components["parameters"]["PickerQuery"];
+                /** @description Page size. Defaults to 30 for paged requests. Omit all picker parameters for legacy listing. */
+                limit?: components["parameters"]["PickerLimit"];
+                /** @description Continuation from the same resource path and filters. */
+                cursor?: components["parameters"]["PickerCursor"];
+                /** @description Exact authorized ID for resolving a selected option. */
+                id?: components["parameters"]["PickerID"];
+            };
             header?: {
                 /** @description Optional caller-provided request correlation identifier. */
                 "X-Request-ID"?: components["parameters"]["RequestID"];
@@ -10011,6 +10243,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["ProductApplicationList"];
+            400: components["responses"]["APIError"];
             401: components["responses"]["APIError"];
             403: components["responses"]["APIError"];
             404: components["responses"]["APIError"];
@@ -10200,7 +10433,16 @@ export interface operations {
     };
     listReleases: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Case-insensitive literal substring of an ID or display field. Any picker parameter enables pagination in ascending ID order. */
+                q?: components["parameters"]["PickerQuery"];
+                /** @description Page size. Defaults to 30 for paged requests. Omit all picker parameters for legacy listing. */
+                limit?: components["parameters"]["PickerLimit"];
+                /** @description Continuation from the same resource path and filters. */
+                cursor?: components["parameters"]["PickerCursor"];
+                /** @description Exact authorized ID for resolving a selected option. */
+                id?: components["parameters"]["PickerID"];
+            };
             header?: {
                 /** @description Optional caller-provided request correlation identifier. */
                 "X-Request-ID"?: components["parameters"]["RequestID"];
@@ -10214,6 +10456,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["ReleaseList"];
+            400: components["responses"]["APIError"];
             401: components["responses"]["APIError"];
             403: components["responses"]["APIError"];
             404: components["responses"]["APIError"];
@@ -10252,7 +10495,18 @@ export interface operations {
     };
     listRuntimeTargets: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Restrict eligible options before pagination. */
+                eligibility?: "ready" | "readyAgent";
+                /** @description Case-insensitive literal substring of an ID or display field. Any picker parameter enables pagination in ascending ID order. */
+                q?: components["parameters"]["PickerQuery"];
+                /** @description Page size. Defaults to 30 for paged requests. Omit all picker parameters for legacy listing. */
+                limit?: components["parameters"]["PickerLimit"];
+                /** @description Continuation from the same resource path and filters. */
+                cursor?: components["parameters"]["PickerCursor"];
+                /** @description Exact authorized ID for resolving a selected option. */
+                id?: components["parameters"]["PickerID"];
+            };
             header?: {
                 /** @description Optional caller-provided request correlation identifier. */
                 "X-Request-ID"?: components["parameters"]["RequestID"];
@@ -10265,6 +10519,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["RuntimeTargetList"];
+            400: components["responses"]["APIError"];
             401: components["responses"]["APIError"];
             403: components["responses"]["APIError"];
             404: components["responses"]["APIError"];
@@ -10367,7 +10622,16 @@ export interface operations {
     };
     listRegistryCredentials: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Case-insensitive literal substring of an ID or display field. Any picker parameter enables pagination in ascending ID order. */
+                q?: components["parameters"]["PickerQuery"];
+                /** @description Page size. Defaults to 30 for paged requests. Omit all picker parameters for legacy listing. */
+                limit?: components["parameters"]["PickerLimit"];
+                /** @description Continuation from the same resource path and filters. */
+                cursor?: components["parameters"]["PickerCursor"];
+                /** @description Exact authorized ID for resolving a selected option. */
+                id?: components["parameters"]["PickerID"];
+            };
             header?: {
                 /** @description Optional caller-provided request correlation identifier. */
                 "X-Request-ID"?: components["parameters"]["RequestID"];
@@ -10380,6 +10644,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["RegistryCredentialList"];
+            400: components["responses"]["APIError"];
             401: components["responses"]["APIError"];
             403: components["responses"]["APIError"];
             404: components["responses"]["APIError"];
@@ -10726,7 +10991,16 @@ export interface operations {
     };
     listRepositoryCredentials: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Case-insensitive literal substring of an ID or display field. Any picker parameter enables pagination in ascending ID order. */
+                q?: components["parameters"]["PickerQuery"];
+                /** @description Page size. Defaults to 30 for paged requests. Omit all picker parameters for legacy listing. */
+                limit?: components["parameters"]["PickerLimit"];
+                /** @description Continuation from the same resource path and filters. */
+                cursor?: components["parameters"]["PickerCursor"];
+                /** @description Exact authorized ID for resolving a selected option. */
+                id?: components["parameters"]["PickerID"];
+            };
             header?: {
                 /** @description Optional caller-provided request correlation identifier. */
                 "X-Request-ID"?: components["parameters"]["RequestID"];
@@ -10739,6 +11013,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["RepositoryCredentialList"];
+            400: components["responses"]["APIError"];
             401: components["responses"]["APIError"];
             403: components["responses"]["APIError"];
             404: components["responses"]["APIError"];
@@ -10776,7 +11051,18 @@ export interface operations {
     };
     listSourceRepositories: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Restrict eligible options before pagination. */
+                eligibility?: "readySource";
+                /** @description Case-insensitive literal substring of an ID or display field. Any picker parameter enables pagination in ascending ID order. */
+                q?: components["parameters"]["PickerQuery"];
+                /** @description Page size. Defaults to 30 for paged requests. Omit all picker parameters for legacy listing. */
+                limit?: components["parameters"]["PickerLimit"];
+                /** @description Continuation from the same resource path and filters. */
+                cursor?: components["parameters"]["PickerCursor"];
+                /** @description Exact authorized ID for resolving a selected option. */
+                id?: components["parameters"]["PickerID"];
+            };
             header?: {
                 /** @description Optional caller-provided request correlation identifier. */
                 "X-Request-ID"?: components["parameters"]["RequestID"];
@@ -10789,6 +11075,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["SourceRepositoryList"];
+            400: components["responses"]["APIError"];
             401: components["responses"]["APIError"];
             403: components["responses"]["APIError"];
             404: components["responses"]["APIError"];
@@ -10871,7 +11158,16 @@ export interface operations {
     };
     listBuildConfigurations: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Case-insensitive literal substring of an ID or display field. Any picker parameter enables pagination in ascending ID order. */
+                q?: components["parameters"]["PickerQuery"];
+                /** @description Page size. Defaults to 30 for paged requests. Omit all picker parameters for legacy listing. */
+                limit?: components["parameters"]["PickerLimit"];
+                /** @description Continuation from the same resource path and filters. */
+                cursor?: components["parameters"]["PickerCursor"];
+                /** @description Exact authorized ID for resolving a selected option. */
+                id?: components["parameters"]["PickerID"];
+            };
             header?: {
                 /** @description Optional caller-provided request correlation identifier. */
                 "X-Request-ID"?: components["parameters"]["RequestID"];
@@ -10885,6 +11181,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["BuildConfigurationList"];
+            400: components["responses"]["APIError"];
             401: components["responses"]["APIError"];
             403: components["responses"]["APIError"];
             404: components["responses"]["APIError"];
@@ -11376,7 +11673,16 @@ export interface operations {
     };
     listArtifacts: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Case-insensitive literal substring of an ID or display field. Any picker parameter enables pagination in ascending ID order. */
+                q?: components["parameters"]["PickerQuery"];
+                /** @description Page size. Defaults to 30 for paged requests. Omit all picker parameters for legacy listing. */
+                limit?: components["parameters"]["PickerLimit"];
+                /** @description Continuation from the same resource path and filters. */
+                cursor?: components["parameters"]["PickerCursor"];
+                /** @description Exact authorized ID for resolving a selected option. */
+                id?: components["parameters"]["PickerID"];
+            };
             header?: {
                 /** @description Optional caller-provided request correlation identifier. */
                 "X-Request-ID"?: components["parameters"]["RequestID"];
@@ -11389,6 +11695,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["ArtifactList"];
+            400: components["responses"]["APIError"];
             401: components["responses"]["APIError"];
             403: components["responses"]["APIError"];
             404: components["responses"]["APIError"];
@@ -11590,7 +11897,16 @@ export interface operations {
     };
     listApplicationRoutes: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Case-insensitive literal substring of an ID or display field. Any picker parameter enables pagination in ascending ID order. */
+                q?: components["parameters"]["PickerQuery"];
+                /** @description Page size. Defaults to 30 for paged requests. Omit all picker parameters for legacy listing. */
+                limit?: components["parameters"]["PickerLimit"];
+                /** @description Continuation from the same resource path and filters. */
+                cursor?: components["parameters"]["PickerCursor"];
+                /** @description Exact authorized ID for resolving a selected option. */
+                id?: components["parameters"]["PickerID"];
+            };
             header?: {
                 /** @description Optional caller-provided request correlation identifier. */
                 "X-Request-ID"?: components["parameters"]["RequestID"];
@@ -11839,7 +12155,18 @@ export interface operations {
     };
     listSignatureTrustPolicies: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Restrict eligible options before pagination. */
+                eligibility?: "enabled";
+                /** @description Case-insensitive literal substring of an ID or display field. Any picker parameter enables pagination in ascending ID order. */
+                q?: components["parameters"]["PickerQuery"];
+                /** @description Page size. Defaults to 30 for paged requests. Omit all picker parameters for legacy listing. */
+                limit?: components["parameters"]["PickerLimit"];
+                /** @description Continuation from the same resource path and filters. */
+                cursor?: components["parameters"]["PickerCursor"];
+                /** @description Exact authorized ID for resolving a selected option. */
+                id?: components["parameters"]["PickerID"];
+            };
             header?: {
                 /** @description Optional caller-provided request correlation identifier. */
                 "X-Request-ID"?: components["parameters"]["RequestID"];
@@ -12342,7 +12669,19 @@ export interface operations {
     };
     listProjectEnvironments: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Restrict eligible options before pagination. */
+                eligibility?: "development";
+                /** @description Case-insensitive literal substring of an ID or display field. Any picker parameter enables pagination in ascending ID order. */
+                q?: components["parameters"]["PickerQuery"];
+                /** @description Page size. Defaults to 30 for paged requests. Omit all picker parameters for legacy listing. */
+                limit?: components["parameters"]["PickerLimit"];
+                /** @description Continuation from the same resource path and filters. */
+                cursor?: components["parameters"]["PickerCursor"];
+                /** @description Exact authorized ID for resolving a selected option. */
+                id?: components["parameters"]["PickerID"];
+                application_id?: string;
+            };
             header?: {
                 /** @description Optional caller-provided request correlation identifier. */
                 "X-Request-ID"?: components["parameters"]["RequestID"];
@@ -12355,6 +12694,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["ProjectEnvironmentList"];
+            400: components["responses"]["APIError"];
             401: components["responses"]["APIError"];
             403: components["responses"]["APIError"];
             404: components["responses"]["APIError"];
@@ -12427,6 +12767,7 @@ export interface operations {
             401: components["responses"]["APIError"];
             403: components["responses"]["APIError"];
             404: components["responses"]["APIError"];
+            409: components["responses"]["APIError"];
             500: components["responses"]["APIError"];
         };
     };
@@ -12485,7 +12826,7 @@ export interface operations {
                     runtime_id?: string;
                     name?: string;
                     /** @enum {string} */
-                    action: "start" | "stop" | "restart" | "volume_create" | "volume_delete" | "network_create" | "network_delete" | "network_connect" | "network_disconnect" | "inspect" | "limits" | "files" | "read" | "write" | "mkdir" | "upload" | "download" | "autoscale" | "replicas" | "put_part" | "get_part" | "cancel_part";
+                    action: "start" | "stop" | "restart" | "volume_create" | "volume_delete" | "network_create" | "network_delete" | "network_connect" | "network_disconnect" | "inspect" | "diagnostic_files" | "preview" | "processes" | "limits" | "files" | "read" | "write" | "mkdir" | "upload" | "download" | "autoscale" | "replicas" | "put_part" | "get_part" | "cancel_part";
                     task?: {
                         mount?: string;
                         file?: string;
@@ -12638,6 +12979,16 @@ export interface operations {
     listProjectDeployments: {
         parameters: {
             query?: {
+                /** @description Restrict eligible options before pagination. */
+                eligibility?: "succeeded";
+                /** @description Case-insensitive literal substring of an ID or display field. Any picker parameter enables pagination in ascending ID order. */
+                q?: components["parameters"]["PickerQuery"];
+                /** @description Page size. Defaults to 30 for paged requests. Omit all picker parameters for legacy listing. */
+                limit?: components["parameters"]["PickerLimit"];
+                /** @description Continuation from the same resource path and filters. */
+                cursor?: components["parameters"]["PickerCursor"];
+                /** @description Exact authorized ID for resolving a selected option. */
+                id?: components["parameters"]["PickerID"];
                 application_id?: string;
                 environment_id?: string;
             };
@@ -12653,6 +13004,7 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["ProjectDeploymentList"];
+            400: components["responses"]["APIError"];
             401: components["responses"]["APIError"];
             403: components["responses"]["APIError"];
             404: components["responses"]["APIError"];

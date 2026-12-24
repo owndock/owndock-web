@@ -100,19 +100,25 @@ export function OverviewPage() {
     <div className="page-stack organization-overview">
       <section className="dashboard-hero">
         <div className="dashboard-heading">
-          <Typography.Title>{t('overview.title')}</Typography.Title>
+          <Typography.Title>{t('nav.overview')}</Typography.Title>
           <span className={`api-state ${overview.isError ? 'unavailable' : loading ? 'pending' : ''}`}>
             <i />{overview.isError ? (english ? 'API unavailable' : 'API 不可用') : loading ? (english ? 'Connecting' : '连接中') : (english ? 'API connected' : 'API 已连接')}
           </span>
         </div>
         <div className="launch-actions">
-          <Button type="primary" icon={<Workflow size={16} />} onClick={() => void navigate('/cicd')}>{english ? 'CI/CD pipelines' : 'CI/CD 流水线'}</Button>
+          <Button type="primary" icon={<Workflow size={16} />} onClick={() => void navigate('/cicd')}>{t('nav.cicd')}</Button>
           <Button onClick={() => void navigate('/projects')}>{t('overview.enterProjects')} <ArrowRight size={15} /></Button>
         </div>
       </section>
 
       {overview.isError ? <DataSourceNotice kind="unavailable">{overview.error.message}</DataSourceNotice> : overview.data?.truncated ? <DataSourceNotice kind="partial">{i18n.resolvedLanguage === 'en-US' ? `Showing ${overview.data.projects_included} of ${overview.data.totals.projects} authorized projects.` : `当前显示 ${overview.data.projects_included} 个项目，共 ${overview.data.totals.projects} 个。`}</DataSourceNotice> : null}
 
+      {hasResources && issues.length > 0 && (
+        <button type="button" className="overview-attention" onClick={() => document.getElementById('overview-issues')?.focus()}>
+          <AlertTriangle size={18} />{english ? `${issues.length} areas need attention` : `有 ${issues.length} 类问题需要处理`}
+          <span>{english ? 'View issues' : '查看异常'} <ArrowRight size={14} /></span>
+        </button>
+      )}
       {totals?.deployments === 0 && !overview.data?.truncated && !overview.isError && (
           <section className="launch-card">
             <strong>{english ? 'Quick start' : '快速开始'}</strong>
@@ -191,7 +197,7 @@ export function OverviewPage() {
             ) : issues.length === 0 ? (
               <div className="all-clear-state"><CircleCheck /><div><strong>{i18n.resolvedLanguage === 'en-US' ? 'No issues found' : '暂未发现异常'}</strong><span>{i18n.resolvedLanguage === 'en-US' ? 'Based on the resources visible in this overview.' : '仅统计本页可见的资源和部署记录。'}</span></div></div>
             ) : (
-              <div className="issue-list">
+              <div id="overview-issues" tabIndex={-1} className="issue-list">
                 {issues.slice(0, 6).map((issue) => <IssueItem key={issue.key} issue={issue} english={english} onOpen={() => void navigate(issuePath(issue))} />)}
               </div>
             )}
@@ -204,7 +210,7 @@ export function OverviewPage() {
               <div className="deployment-stream">
                 {recentDeployments.map((deployment) => {
                   const project = projectSummaries.find((item) => item.project.id === deployment.project_id)?.project
-                  return <button type="button" key={deployment.id} onClick={() => void navigate(`/projects/${deployment.project_id}/deployments`)}>
+                  return <button type="button" key={deployment.id} onClick={() => void navigate(`/projects/${deployment.project_id}/deployments?deployment_id=${deployment.id}`)}>
                     <span className="stream-icon"><Rocket /></span>
                     <span className="stream-copy"><strong>{project?.name ?? (english ? 'Unavailable project' : '项目不可用')}</strong><small>{operations[deployment.operation]} · {formatDateTime(deployment.created_at, i18n.resolvedLanguage)}</small></span>
                     <Tag color={deploymentColors[deployment.status]}>{deploymentLabels[deployment.status][english ? 0 : 1]}</Tag>
@@ -339,7 +345,7 @@ function formatCompact(value: number, locale: string | undefined) {
 }
 
 function formatBytes(value: number) {
-  if (value < 1024) return `${value} B`
+  if (value < 1024) return `${Number(value.toFixed(1))} B`
   const units = ['KiB', 'MiB', 'GiB', 'TiB']
   let amount = value
   let index = -1
@@ -352,7 +358,7 @@ function formatBytes(value: number) {
 
 function metricAvailabilityNote(state: string, english: boolean) {
   if (state === 'loading') return english ? 'loading' : '加载中'
-  if (state === 'no_data') return english ? 'no data' : '暂无数据'
+  if (state === 'no_data') return english ? 'No data in this period. Check traffic and metric collection.' : '该时段暂无数据，请检查服务是否有流量、指标采集是否开启。'
   if (state === 'unavailable') return english ? 'provider unavailable' : '数据源不可用'
   return english ? 'No request data for this period' : '所选时间内暂无请求数据'
 }

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Button, Input, Select, Space, Steps, Table, Tag, Typography } from 'antd'
+import { Alert, Button, Input, Space, Steps, Table, Tag, Typography } from 'antd'
+import { Select } from '../../shared/ui/Select'
 import { Link, useSearchParams } from 'react-router-dom'
 import { enumLabel } from '../../shared/ui/enumLabel'
 import type { Build, ProductApplication } from './api'
@@ -30,7 +31,7 @@ export function BuildHistory({ projectId, builds, applications, english }: {
   const appName = (item: Build) => resourceName(applications, item.application_id, english ? 'Unknown application' : '应用信息不可用')
   const detail = (item: Build) => '/projects/' + projectId + '/builds/' + item.id + (filters.size ? '?' + filters.toString() : '')
   const select = (field: string, label: string, options: { label: string; value: string }[]) =>
-    <Select allowClear aria-label={label} placeholder={label} style={{ width: 160 }} options={options}
+    <Select remote={field === 'application_id' ? { kind: 'applications', project: projectId } : undefined} allowClear aria-label={label} placeholder={label} options={options}
       value={filters.get(field) || undefined} onChange={value => update(field, value)} />
   const options = (values: string[]) => values.map(value => ({ value, label: enumLabel(value, english) }))
   const search = english ? 'Branch, tag, commit or build ID' : '分支、标签、提交或构建 ID'
@@ -38,15 +39,15 @@ export function BuildHistory({ projectId, builds, applications, english }: {
     {pending.length > 0 && <Alert type="warning" showIcon title={english ? 'Pending approvals' : '待审批构建'} description={<Space wrap>
       {pending.map(b => <Link key={b.id} to={`/projects/${projectId}/builds/${b.id}`}>{applications.find(a => a.id === b.application_id)?.name} · {b.revision.ref} · {b.revision.commit_sha.slice(0,8)}</Link>)}
     </Space>}/>}
-    <Space wrap>
-      <Input allowClear aria-label={search} placeholder={search} style={{ width: 240 }} value={filters.get('q') ?? ''} onChange={e => update('q', e.target.value)} />
+    <div className="build-filters">
+      <Input allowClear aria-label={search} placeholder={search} value={filters.get('q') ?? ''} onChange={e => update('q', e.target.value)} />
       {select('application_id', english ? 'Application' : '应用', applications.map(a => ({ label: a.name, value: a.id })))}
       {select('status', english ? 'Build status' : '构建状态', options(['queued','checking_out','building','pushing','succeeded','failed','canceling','canceled']))}
       {select('trigger_source', english ? 'Trigger' : '触发来源', options(['manual','webhook','trigger_api','schedule','retry']))}
       <Button disabled={!filters.size} onClick={() => setFilters({}, { replace: true })}>{english ? 'Clear filters' : '清空筛选'}</Button>
-    </Space>
+    </div>
     {latest && <>
-      <Space wrap>
+      <Space className="build-latest" wrap>
         <Typography.Text strong>{english ? 'Latest match' : '最近一次构建'}</Typography.Text>
         <Link to={detail(latest)}>{appName(latest)} · {latest.revision.ref.replace(/^refs\/(heads|tags)\//, '')} · {latest.revision.commit_sha.slice(0, 8)}</Link>
         {statusTag(latest.status, english)}

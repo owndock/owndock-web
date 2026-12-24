@@ -155,7 +155,7 @@ test('core Ops surfaces are keyboard navigable, bilingual, and responsive withou
   await expect(page.locator('.demo-kicker')).toContainText('链路追踪跨服务关联')
   await expect(page.getByText(/保留期：7 天。/)).toBeVisible()
 
-  await page.getByRole('menuitem', { name: '告警', exact: true }).click()
+  await page.getByRole('menuitem', { name: '告警中心', exact: true }).click()
   await expect(page.getByRole('heading', { name: '告警中心' })).toBeVisible()
   await expect(page.locator('.demo-kicker')).toContainText('告警事件待处理信号')
   await expect(page.locator('.alert-summary')).toContainText('严重')
@@ -164,7 +164,7 @@ test('core Ops surfaces are keyboard navigable, bilingual, and responsive withou
   await expect(page.locator('.alert-summary')).toContainText('已静默')
   await page.getByRole('button', { name: '创建告警规则' }).click()
   const alertRuleDialog = page.getByRole('dialog', { name: '创建告警规则' })
-  await alertRuleDialog.getByLabel('Project').click()
+  await alertRuleDialog.getByLabel('项目', { exact: true }).click()
   await page.locator('.ant-select-dropdown:visible').last().getByText('Payments API', { exact: true }).click()
   await alertRuleDialog.getByLabel('指标', { exact: true }).click()
   await page.locator('.ant-select-dropdown:visible').last().getByText('SLO 预算消耗速率', { exact: true }).click()
@@ -215,18 +215,18 @@ test('core Ops surfaces are keyboard navigable, bilingual, and responsive withou
   await expect(page.getByText('payments/api@aaaaaaaaaaaa', { exact: true })).toBeVisible()
 
   await page.goto('/terminal?mode=container&project_id=project-1&deployment_id=deployment-1')
-  await expect(page.getByRole('heading', { name: '受限终端' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '在线终端' })).toBeVisible()
   await expect(page.getByRole('button', { name: '创建审计会话', exact: true })).toBeEnabled()
-  await expect(page.getByText(/application- · deployment-1/)).toBeVisible()
+  await expect(page.getByText(/Payments API · Production · deployment-1/)).toBeVisible()
   await attachScreenshot(page, testInfo, 'terminal-desktop-zh')
 
   await page.getByLabel('界面语言').click()
   await page.locator('.ant-select-dropdown:visible').last().getByText('English', { exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Constrained terminal' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Terminal', exact: true })).toBeVisible()
   await page.evaluate(() => sessionStorage.removeItem('owndock.locale'))
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'Constrained terminal' })).toBeVisible()
-  await expect(page.getByText('Terminal bytes are never persisted by OwnDock', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Terminal', exact: true })).toBeVisible()
+  await expect(page.getByText('OwnDock does not save terminal input or output', { exact: true })).toBeVisible()
 
   await page.goto('/monitoring')
   await expect(page.locator('.demo-kicker')).toContainText('Operations metricsAuthorized scope')
@@ -254,13 +254,13 @@ test('exposes CI/CD explicitly and lets an Owner create an Organization template
   const unexpected = await installAuthenticatedFixtures(page)
 
   await page.goto('/cicd')
-  await expect(page.getByRole('heading', { name: 'CI/CD', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'CI/CD 总览', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '流水线', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: '打开 CI/CD', exact: true }).click()
+  await page.getByRole('button', { name: '查看全部', exact: true }).click()
   await expect(page).toHaveURL(/\/projects\/project-1\/builds$/)
 
   await page.goto('/templates')
-  await expect(page.getByRole('heading', { name: '模板库', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '模板管理', exact: true })).toBeVisible()
   await expect(page.getByText('模板目录', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: '新增模板', exact: true }).click()
   const dialog = page.getByRole('dialog')
@@ -366,7 +366,7 @@ test('restores one Build Configuration from its application-scoped deep link', a
   const unexpected = await installAuthenticatedFixtures(page)
 
   await page.goto('/projects/project-1/build-configurations?application_id=application-1&build_configuration_id=build-configuration-1')
-  await expect(page.getByRole('heading', { name: '构建配置', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '流水线', exact: true })).toBeVisible()
   const drawer = page.getByRole('dialog', { name: '构建配置详情' })
   await expect(drawer).toBeVisible()
   await expect(drawer.getByText('Payments image', { exact: true })).toBeVisible()
@@ -576,12 +576,15 @@ test('selects alert scopes and assignees from authorized resources instead of ra
   await page.getByRole('button', { name: '创建告警规则', exact: true }).click()
   const ruleDialog = page.getByRole('dialog')
   const currentSelectOptions = () => page.locator('.ant-select-dropdown:visible').last().locator('.ant-select-item-option')
-  await ruleDialog.getByLabel('Project').click()
+  await ruleDialog.getByLabel('项目', { exact: true }).click()
   await currentSelectOptions().filter({ hasText: 'Payments API' }).click()
 
+  // Both the project and application are called Payments API. Wait for the
+  // previous popup to close so its exiting option cannot receive the next click.
+  await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0)
   await ruleDialog.getByLabel('应用作用域').click()
   await expect(currentSelectOptions().filter({ hasText: 'Payments API' })).toBeVisible()
-  await page.keyboard.press('Escape')
+  await currentSelectOptions().filter({ hasText: 'Payments API' }).click()
   await ruleDialog.getByLabel('环境作用域').click()
   await expect(currentSelectOptions().filter({ hasText: 'Production · 生产' })).toBeVisible()
   await page.keyboard.press('Escape')
@@ -691,16 +694,20 @@ test('preserves exact service evidence across delivery, logs, containers, and Tr
 
   await expect(page.getByRole('link', { name: '打开 Release payments/api@aaaaaaaaaaaa', exact: true })).toHaveAttribute('href', '/projects/project-1/releases?application_id=application-1&release_id=release-1')
   await expect(page.locator('a[href="/projects/project-1/deployments?application_id=application-1&deployment_id=deployment-1"]')).toHaveCount(2)
-  await expect(page.locator('a[href="/projects/project-1/environments?environment_id=environment-1"]').first()).toHaveText('Production')
+  await expect(page.locator('a[href="/projects/project-1/environments?application_id=application-1&environment_id=environment-1"]').first()).toHaveText('Production')
   await expect(page.locator('a[href="/projects/project-1/runtime-targets?runtime_target_id=target-1"]').first()).toHaveText('Primary target')
   await expect(page.locator('a[href="/projects/project-1/containers?runtime_target_id=target-1&instance_id=instance-1"]')).toHaveCount(1)
   await expect(page.locator('a[href="/traces/0123456789abcdef?project_id=project-1&from=2026-10-02T07%3A00%3A00.000Z&to=2026-10-02T08%3A00%3A00.000Z"]')).toHaveCount(1)
 
+  await page.getByRole('combobox', { name: '应用环境' }).click()
+  await page.locator('.ant-select-dropdown:visible').getByText('Production · 生产').click()
+  await expect.poll(() => requests.at(-1)?.get('environment_id')).toBe('environment-1')
   await page.getByRole('button', { name: '查看日志', exact: true }).click()
   await expect(page).toHaveURL(/\/logs\?/)
   const destination = new URL(page.url())
   expect(destination.searchParams.get('project_id')).toBe('project-1')
   expect(destination.searchParams.get('application_id')).toBe('application-1')
+  expect(destination.searchParams.get('environment_id')).toBe('environment-1')
   expect(destination.searchParams.get('from')).toBe('2026-10-02T07:15:00.000Z')
   expect(destination.searchParams.get('to')).toBe('2026-10-02T07:45:00.000Z')
   expect(unexpected).toEqual([])
@@ -743,23 +750,56 @@ test('keeps alert correlations pinned to the immutable evidence window', async (
   expect(diagnostics).toEqual([])
 })
 
+for (const [locale, title, group] of [
+  ['zh-CN', '诊断工具', '关联资源'],
+  ['en-US', 'Diagnostics', 'Related resources'],
+] as const) {
+  test(`keeps diagnostic titles and actions readable in ${locale}`, async ({ page }) => {
+    await installAuthenticatedFixtures(page)
+    await page.addInitScript((language) => {
+      sessionStorage.setItem('owndock.locale', language)
+      localStorage.setItem('owndock.theme', 'light')
+    }, locale)
+    await page.goto('/ops-tools')
+    await expect(page.locator('.header-title')).toHaveText(title)
+    await expect(page.locator('.page-heading h1')).toHaveText(title)
+    await expect(page.getByRole('heading', { name: group, exact: true })).toBeVisible()
+    const actions = page.locator('.ops-tool-card .ant-btn')
+    await expect(actions).toHaveCount(10)
+    for (const width of [1440, 820, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 })
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+      expect(await actions.evaluateAll(tags => tags.every(tag => {
+        const rect = tag.getBoundingClientRect()
+        const card = tag.closest('.ops-tool-card')!.getBoundingClientRect()
+        return rect.width > 0 && rect.right <= card.right && rect.left >= card.left &&
+          tag.scrollWidth <= tag.clientWidth + 1 && tag.scrollHeight <= tag.clientHeight + 1
+      }))).toBe(true)
+    }
+    await page.goto('/projects/project-1/registry')
+    const heading = page.locator('.registry-images .ant-card-head-title')
+    await expect(heading).toBeVisible()
+    expect(await heading.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+  })
+}
+
 test('runs bounded Ops probes and reopens structured diagnostic evidence', async ({ page }) => {
   const diagnostics = capturePageDiagnostics(page)
   const unexpected = await installAuthenticatedFixtures(page)
   await page.goto('/ops-tools')
-  await expect(page.getByRole('heading', { name: 'Ops 工具', exact: true })).toBeVisible()
-  await expect(page.getByText('受限操作', { exact: true })).toBeVisible()
-  await expect(page.getByText('不允许任意 Shell', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '诊断工具', exact: true })).toBeVisible()
+  await expect(page.getByText('安全操作', { exact: true })).toBeVisible()
+  await expect(page.getByText('仅支持预设检查', { exact: true })).toBeVisible()
   await expect(page.getByText('暂不可用', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: '打开工具', exact: true })).toHaveCount(4)
   await expect(page.locator('.ops-tool-card')).toHaveCount(10)
   await expect(page.locator('.ops-tool-card').filter({ hasText: '告警处置' })).toBeVisible()
-  const controlledTasks = page.locator('.ops-tool-card').filter({ hasText: '受控任务' })
+  const controlledTasks = page.locator('.ops-tool-card').filter({ hasText: '构建与部署' })
   await controlledTasks.getByRole('button', { name: '打开资源', exact: true }).click()
-  await expect(page).toHaveURL('/cicd')
-  await expect(page.getByRole('heading', { name: 'CI/CD', exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/\/cicd(\?|$)/)
+  await expect(page.getByRole('heading', { name: 'CI/CD 总览', exact: true })).toBeVisible()
   await page.goBack()
-  await expect(page.getByRole('heading', { name: 'Ops 工具', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '诊断工具', exact: true })).toBeVisible()
 
   await page.getByRole('main').getByRole('combobox').nth(0).click()
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: 'Payments API' }).click()
@@ -788,6 +828,7 @@ test('runs bounded Ops probes and reopens structured diagnostic evidence', async
   await expect(page.getByRole('dialog')).toBeHidden()
 
   await page.getByRole('main').getByRole('combobox').nth(2).click()
+  await expect(page.locator('.ant-select-dropdown:visible .ant-select-item-option').first()).toBeVisible()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await page.getByRole('button', { name: '检查镜像证据', exact: true }).click()
@@ -801,7 +842,7 @@ test('keeps Ops execution read-only for a Viewer while preserving diagnostic evi
   const diagnostics = capturePageDiagnostics(page)
   const unexpected = await installAuthenticatedFixtures(page, { userRole: 'viewer', projectRole: 'viewer' })
   await page.goto('/ops-tools')
-  await expect(page.getByRole('heading', { name: 'Ops 工具' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '诊断工具' })).toBeVisible()
   await expect(page.locator('.app-menu').getByText('主机', { exact: true })).toHaveCount(0)
   await page.getByRole('main').getByRole('combobox').nth(0).click()
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: 'Payments API' }).click()
@@ -822,14 +863,14 @@ test('keeps Ops execution read-only for a Viewer while preserving diagnostic evi
 
   await page.goto('/alerts')
   await page.getByRole('button', { name: '创建告警规则', exact: true }).click()
-  await page.getByRole('dialog').getByLabel('Project').click()
+  await page.getByRole('dialog').getByLabel('项目', { exact: true }).click()
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: 'Payments API' }).click()
   await expect(page.getByText('管理告警规则需要项目维护者权限。', { exact: true })).toBeVisible()
   await expect(page.getByRole('dialog').getByRole('button', { name: '创建规则', exact: true })).toBeDisabled()
 
   await page.goto('/alerts')
   await page.getByRole('button', { name: '添加通知渠道', exact: true }).click()
-  await page.getByRole('dialog').getByLabel('Project').click()
+  await page.getByRole('dialog').getByLabel('项目', { exact: true }).click()
   await page.locator('.ant-select-dropdown:visible .ant-select-item-option', { hasText: 'Payments API' }).click()
   await expect(page.getByText('管理通知渠道需要项目维护者权限。', { exact: true })).toBeVisible()
   await expect(page.getByRole('dialog').getByRole('button', { name: '创建渠道', exact: true })).toBeDisabled()
@@ -948,9 +989,10 @@ test('pages through the incident queue and resets opaque cursors when filters ch
 
 test('pipeline editor limits automatic delivery to development and preserves the health command', async ({ page }) => {
   const unexpected = await installAuthenticatedFixtures(page)
-  await page.route('**/api/v1/projects/project-1/environments', (route) => route.fulfill({ json: { items: [
+  await page.route(url => url.pathname === '/api/v1/projects/project-1/environments' && url.searchParams.get('application_id') === 'application-1', (route) => route.fulfill({ json: { items: [
     { id: 'prod', name: 'Production', stage: 'production' },
-    { id: 'dev', name: 'Development', stage: 'development' },
+    { id: 'dev', application_id: 'application-1', name: 'Development', stage: 'development' },
+    { id: 'foreign', application_id: 'application-2', name: 'Other Dev', stage: 'development' },
   ] } }))
   await page.goto('/projects/project-1/build-configurations?application_id=application-1')
   await page.getByRole('row').filter({ hasText: 'Payments image' }).getByRole('button', { name: /编.*辑/ }).click()
@@ -1033,6 +1075,10 @@ test('filters Git builds, distinguishes partial delivery and searches stage logs
   await input.fill('ABCDEF')
   await page.getByText('查看日志', { exact: true }).click()
   await expect(page.getByText('build finished')).toBeVisible()
+  const wrap = page.getByRole('button', { name: '自动换行' })
+  await expect(page.locator('.build-log-output')).toHaveCSS('white-space', 'pre-wrap')
+  await wrap.click()
+  await expect(page.locator('.build-log-output')).toHaveCSS('white-space', 'pre')
   await page.getByPlaceholder('搜索已加载的日志').fill('FETCH')
   await expect(page.getByText('fetch refs')).toBeVisible()
   await expect(page.getByText('build finished')).toHaveCount(0)
@@ -1074,6 +1120,9 @@ test('shows production review requirements and prevents a requester from self-ap
   await expect(page.getByRole('button', { name: '批准' })).toHaveCount(0)
   await page.getByText('发起部署').click()
   const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('combobox').nth(2)).toBeDisabled()
+  await dialog.getByRole('combobox').first().click()
+  await page.locator('.ant-select-dropdown:visible').getByText('Payments API').click()
   await dialog.getByRole('combobox').nth(2).click()
   await page.getByText(/Production ·/).last().click()
   await expect(dialog.getByText('生产环境需要其他维护者或所有者批准后才会部署。')).toBeVisible()
@@ -1135,7 +1184,7 @@ test('filters volumes and networks on the selected host and distinguishes unknow
 
 test('checks required environment keys before submitting a blue-green release', async ({ page }) => {
   await installAuthenticatedFixtures(page)
-  await page.route('**/applications/application-1/releases', route => route.fulfill({ json: { items: [{
+  await page.route(url => url.pathname.endsWith('/applications/application-1/releases'), route => route.fulfill({ json: { items: [{
     id: 'rel-a', image_digest: 'registry.example.test/app@sha256:' + 'a'.repeat(64),
     runtime_spec: { environment_keys: ['DB_PASSWORD'] },
   }] } }))
@@ -1164,7 +1213,7 @@ test('switches projects within the same menu and drops old resource filters', as
   await page.goto('/projects/project-1/applications?application_id=application-1')
   await expect(page.locator('.scope-picker')).toContainText('Payments API')
   await page.locator('.scope-picker').click()
-  await expect(page.locator('.ant-select-dropdown:visible').getByText('Orders', { exact: true })).toBeVisible()
+  await expect(page.getByRole('listbox').getByText('Orders', { exact: true })).toBeVisible()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL('/projects/project-2/applications')
@@ -1203,9 +1252,313 @@ test('remembers folded groups and menu shortcuts without storing resource URLs',
   const popup = page.locator('.ant-dropdown:visible')
   await expect(popup.getByText('最近访问')).toBeVisible()
   await expect(popup.getByText('日志', { exact: true })).toBeVisible()
-  const overview = popup.getByRole('menuitem', { name: '总览', exact: true })
+  const overview = popup.getByRole('menuitem', { name: '交付总览', exact: true })
   await overview.focus()
   await overview.press('Enter')
   await expect(page).toHaveURL('/overview')
   expect(await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('owndock.menu.')).join())).not.toContain('private-example')
+})
+
+test('uses a single login and displays recent build outcomes for the selected project', async ({ page }) => {
+  await installAuthenticatedFixtures(page)
+  const requests: string[] = []
+  await page.route('**/api/v1/projects/*/builds', async route => {
+    requests.push(new URL(route.request().url()).pathname)
+    const build = (id: string, status: string, date: string) => ({
+      id, status, created_at: date, started_at: date, finished_at: '2026-10-02T07:30:10Z',
+      revision: { ref: 'refs/heads/main', commit_sha: id.repeat(40) },
+    })
+    await route.fulfill({ json: { items: [
+      build('a', 'failed', '2026-10-02T07:29:00Z'),
+      build('b', 'succeeded', '2026-10-02T07:30:00Z'),
+      build('c', 'canceled', '2026-10-02T07:29:30Z'),
+    ] } })
+  })
+  await page.goto('/cicd?project_id=project-1')
+  const stats = page.locator('.delivery-stats').first()
+  await expect(stats).toContainText('50%')
+  await expect(stats).toContainText('00:00:10')
+  await expect(page.locator('.delivery-recent a').first()).toHaveAttribute('href', '/projects/project-1/builds/b')
+  await expect(page.getByText('切换到 CI/CD 演示')).toHaveCount(0)
+  expect(new Set(requests)).toEqual(new Set(['/api/v1/projects/project-1/builds']))
+})
+
+test('host inventory separates resource types, searches and cursors without overlapping host cards', async ({ page }) => {
+  await installAuthenticatedFixtures(page)
+  await page.route('**/managed-hosts/host-1/runtime-inventory?*', async route => {
+    const params = new URL(route.request().url()).searchParams
+    const kind = params.get('kind')
+    const second = params.has('cursor')
+    const row = {
+      kind, presence: 'present', name: kind + (second ? '-second' : '-first'), observation_id: kind + String(second),
+      runtime_id: 'sha256:' + 'a'.repeat(64), observed_at: '2026-10-02T07:30:00Z', managed: false,
+      ...(kind === 'container' && { container: { state: 'running', image_reference: 'repo@sha256:' + 'a'.repeat(64) } }),
+      ...(kind === 'image' && { image: { repo_tags: ['api:stable'], repo_digests: [], size_bytes: 1024 } }),
+      ...(kind === 'network' && { network: { driver: 'bridge', ipam: [{ subnet: '10.3.0.0/24', gateway: '10.3.0.1' }] } }),
+    }
+    await route.fulfill({ json: { items: kind === 'volume' ? [] : [row], ...(kind === 'image' && !second && { next_cursor: 'next' }) } })
+  })
+  await page.goto('/managed-hosts/host-1')
+  const card = page.locator('.host-inventory')
+  const list = card.getByRole('tabpanel')
+  await expect(list).toContainText('container-first')
+  await list.getByRole('textbox').fill('container')
+  await card.getByRole('tab', { name: /镜像/ }).click()
+  await expect(list).toContainText('api:stable')
+  await expect(list).not.toContainText('container-first')
+  await list.getByRole('button', { name: '加载更多' }).click()
+  await expect(list.getByRole('cell', { name: 'api:stable' })).toHaveCount(2)
+  await card.getByRole('tab', { name: /网络/ }).click()
+  await list.getByRole('textbox').fill('10.3.0.1')
+  await expect(list).toContainText('network-first')
+  await card.getByRole('tab', { name: /存储卷/ }).click()
+  await expect(list).toContainText('暂无此类资源')
+  await card.getByRole('tab', { name: /容器/ }).click()
+  await expect(list.getByRole('textbox')).toHaveValue('container')
+  for (const width of [1700, 1024, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect.poll(() => page.evaluate(() => {
+      const left = document.querySelector('.host-main-column .ant-card')!.getBoundingClientRect()
+      const right = document.querySelector('.host-side-column .ant-card')!.getBoundingClientRect()
+      return (left.right <= right.left || left.bottom <= right.top) && document.documentElement.scrollWidth <= innerWidth
+    })).toBe(true)
+  }
+})
+
+test('menu lists and filters stay within the page on tablets and phones', async ({ page }) => {
+  await installAuthenticatedFixtures(page)
+  for (const [path, selector] of [
+    ['/logs', '.log-query-grid'],
+    ['/traces', '.trace-filter-grid'],
+    ['/managed-hosts', '.host-list-card th'],
+    ['/projects/project-1/applications', 'td time'],
+    ['/projects/project-1/build-configurations', 'main th'],
+    ['/projects/project-1/runtime-targets', 'main th'],
+  ] as const) {
+    await page.goto(path)
+    await expect(page.locator(selector).first()).toBeVisible()
+    for (const width of [1024, 390, 320]) {
+      await page.setViewportSize({ width, height: 850 })
+      await expect.poll(() => page.evaluate(() => {
+        const headers = document.querySelectorAll('main th, main td time')
+        return document.documentElement.scrollWidth <= innerWidth &&
+          [...headers].every(cell => cell.getBoundingClientRect().height < 65)
+      }), { message: path + ' at ' + width }).toBe(true)
+    }
+  }
+})
+
+test('narrow drawers keep metadata and close buttons visible after resizing', async ({ page }) => {
+  await installAuthenticatedFixtures(page)
+  await page.goto('/projects/project-1/artifacts/artifact-1?evidence_id=evidence-1')
+  const drawer = page.getByRole('dialog', { name: '证据元数据' })
+  await expect(drawer.getByText('sha256:' + 'd'.repeat(64), { exact: true })).toBeVisible()
+  for (const width of [390, 320, 1024]) {
+    await page.setViewportSize({ width, height: 660 })
+    await expect(drawer.locator('.ant-drawer-close')).toBeInViewport({ ratio: 1 })
+    await expect.poll(() => drawer.locator('.ant-drawer-body').evaluate(body => body.scrollWidth - body.clientWidth)).toBe(0)
+  }
+})
+
+test('policy editor and long forms keep fields and actions within the mobile dialog', async ({ page }) => {
+  await installAuthenticatedFixtures(page)
+  await page.setViewportSize({ width: 320, height: 540 })
+  for (const [path, trigger] of [
+    ['/projects/project-1/security', '创建策略'],
+    ['/templates', '新增模板'],
+    ['/alerts', '创建告警规则'],
+  ] as const) {
+    await page.goto(path)
+    await page.getByRole('button', { name: trigger, exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    const form = dialog.locator('form')
+    await expect.poll(() => form.evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
+    const submit = dialog.locator('button[type=submit]').last()
+    await submit.scrollIntoViewIfNeeded()
+    await expect(submit).toBeInViewport({ ratio: 1 })
+  }
+})
+
+test('selects an application template inline and previews its runtime defaults', async ({ page }) => {
+  await installAuthenticatedFixtures(page)
+  await page.goto('/projects/project-1/applications')
+  await page.getByRole('button', { name: '创建应用' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('名称', { exact: true }).fill('Example')
+  await dialog.getByRole('combobox').click()
+  await page.locator('.ant-select-dropdown:visible').getByText('HTTP 服务 · v1').click()
+  await expect(dialog.locator('.template-preview')).toContainText('512 MiB')
+  await expect(dialog.locator('.template-preview')).toContainText('8080/tcp')
+  const path = '**/api/v1/projects/project-1/applications'
+  await page.route(path, route => route.fulfill({ json: route.request().method() === 'POST' ? { id: 'application-1' } : { items: [] } }))
+  const saving = page.waitForRequest(req => req.method() === 'POST' && req.url().endsWith('/applications'))
+  await dialog.locator('button[type=submit]').click()
+  expect((await saving).postDataJSON()).toEqual({ name: 'Example', template_id: 'http-service' })
+  await expect(page).toHaveURL(/build-configurations\?application_id=application-1$/)
+})
+
+test('opens platform templates and starts a new pipeline with parallel checks', async ({ page }) => {
+  await installAuthenticatedFixtures(page)
+  await page.goto('/overview')
+  const platform = page.locator('.ant-menu-item-group').filter({ has: page.getByRole('button', { name: '平台管理' }) })
+  await platform.getByRole('menuitem', { name: '模板管理' }).click()
+  await page.getByRole('tab', { name: 'CI/CD 流水线模板' }).click()
+  await expect(page.locator('.pipeline-catalog [data-parallel=true]')).toHaveCSS('content', '"∥"', { pseudo: 'before' })
+  await expect(page.locator('.pipeline-catalog')).toContainText('integration · 仅标签')
+  await page.getByRole('combobox', { name: '选择项目' }).click()
+  await page.locator('.ant-select-dropdown:visible').getByText('Payments API').click()
+  await page.locator('.pipeline-catalog .ant-card').filter({ hasText: '并行检查' }).getByText('使用模板').click()
+  await expect(page).toHaveURL(/build-configurations\?pipeline_template=parallel$/)
+  await page.locator('main .page-heading').getByRole('combobox').click()
+  await page.locator('.ant-select-dropdown:visible').getByText('Payments API').click()
+  await page.getByText('创建配置', { exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByLabel('检查阶段 1')).toHaveValue('lint')
+  await expect(dialog.getByLabel('检查阶段 2')).toHaveValue('test')
+  await expect(dialog.getByRole('checkbox', { name: '加入上一组并行' }).last()).toBeChecked()
+})
+
+test('applies a review template, edits it and saves rules without replacing repository settings', async ({ page }) => {
+  await installAuthenticatedFixtures(page)
+  await page.goto('/projects/project-1/build-configurations?application_id=application-1')
+  await page.getByRole('row').filter({ hasText: 'Payments image' }).getByRole('button', { name: /编.*辑/ }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByText('添加检查阶段').click()
+  await dialog.getByLabel('检查阶段 1').fill('custom')
+  await dialog.getByRole('combobox', { name: '流水线模板' }).click()
+  await page.locator('.ant-select-dropdown:visible').getByText('审批与发布检查').click()
+  await dialog.getByText('应用模板', { exact: true }).click()
+  await page.getByText('确认替换').click()
+  await expect(dialog.getByLabel('检查阶段 1')).toHaveValue('test')
+  await dialog.getByLabel('检查阶段 2').fill('integration_test')
+  const path = '**/api/v1/projects/project-1/applications/application-1/build-configurations/build-configuration-1'
+  await page.route(path, route => route.fulfill({ json: { id: 'build-configuration-1', version: 2 } }))
+  const saving = page.waitForRequest(path)
+  await dialog.locator('button[type=submit]').click()
+  expect((await saving).postDataJSON()).toMatchObject({
+    source_repository_id: 'repository-1', registry_credential_id: 'registry-credential-1',
+    image_repository: 'registry.example.test/payments/api', allowed_refs: ['refs/heads/main'],
+    pipeline: { checks: ['test', 'integration_test'], limit: 1, approval: true, rules: { integration_test: { when: 'tag' } } },
+  })
+})
+
+test('administrator terminal requires a configured host and hides from viewers', async ({ page }) => {
+  await installAuthenticatedFixtures(page)
+  await page.goto('/terminal?mode=admin&managed_host_id=host-1')
+  await expect(page.getByText('这台主机尚未配置管理员 SSH，无法连接。')).toBeVisible()
+  await expect(page.getByRole('button', { name: '创建审计会话' })).toBeDisabled()
+  await page.route('**/api/v1/managed-hosts', route => route.fulfill({ json: { items: [
+    { id: 'host-1', name: 'QA', status: 'online', connection_mode: 'agent', capabilities: [], admin_terminal_configured: true },
+  ] } }))
+  await page.reload()
+  await page.getByRole('button', { name: '创建审计会话' }).click()
+  await expect(page.getByLabel('当前 OwnDock 账号密码')).toBeVisible()
+  await expect(page.getByLabel('动态验证码')).toBeVisible()
+  await page.getByLabel('动态验证码').fill('12')
+  await page.getByText('以 root 身份连接').click()
+  await expect(page.getByText('请输入 6 位动态验证码。')).toBeVisible()
+  await page.keyboard.press('Escape')
+})
+
+test('viewer cannot select administrator mode with a query parameter', async ({ page }) => {
+  await installAuthenticatedFixtures(page, { userRole: 'viewer' })
+  await page.goto('/terminal?mode=admin&managed_host_id=host-1')
+  await expect(page.getByRole('heading', { name: '在线终端' })).toBeVisible()
+  await expect(page.getByText('管理员终端', { exact: true })).toHaveCount(0)
+})
+
+test('authenticator management requires the old code and clears cancelled credentials', async ({ page }) => {
+  await installAuthenticatedFixtures(page)
+  await page.goto('/settings')
+  await page.getByRole('button', {name:'重置验证器'}).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('账号密码').fill('temporary')
+  await expect(dialog.getByLabel('原验证器验证码')).toHaveAttribute('required', '')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await page.getByRole('button', {name:'解绑验证器'}).click()
+  await expect(dialog.getByLabel('账号密码')).toHaveValue('')
+  await expect(dialog.getByLabel('原验证器验证码')).toBeVisible()
+})
+
+test('deployment and task actions have space at desktop and mobile widths', async ({ page }) => {
+  await installAuthenticatedFixtures(page)
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 920 })
+    await page.goto('/projects/project-1/releases?application_id=application-1')
+    await page.getByRole('button', { name: '查看部署' }).first().click()
+    await expect(page).toHaveURL(/deployments.*release_id=release-1/)
+    await page.getByRole('button', { name: '发起部署' }).click()
+    await page.locator('.resource-bindings summary').click()
+    await expect(page.locator('.ant-modal .ant-select').nth(1)).toContainText('payments/api')
+    for (const selector of ['.resource-bindings .control-row', '.task-actions']) {
+      if (selector === '.task-actions') await page.goto('/tasks')
+      const row = page.locator(selector)
+      await expect(row).toBeVisible()
+      // The opening dialog scales from 20% to its final size.
+      await expect.poll(() => row.evaluate(el => {
+        const [a,b] = Array.from(el.children).filter(child => child.getBoundingClientRect().width > 0).map(child => child.getBoundingClientRect())
+        if (!a || !b || el.scrollWidth > el.clientWidth + 1) return -1
+        return Math.max(a.left-b.right, b.left-a.right, a.top-b.bottom, b.top-a.bottom)
+      })).toBeGreaterThanOrEqual(8)
+    }
+  }
+})
+
+test('monitoring cursor follows real samples across a collection gap', async ({ page }) => {
+  await installAuthenticatedFixtures(page)
+  await page.route('**/api/v1/monitoring/query?*', route => route.fulfill({ json: {
+    status: 'available', step_seconds: 60, services: [], series: [{
+      metric: 'request_rate', unit: 'requests_per_second',
+      points: [0, 1, 4, 5].map(minute => ({
+        timestamp: new Date(Date.UTC(2026, 9, 2, 7, minute)).toISOString(), value: minute * 2,
+      })),
+    }],
+  } }))
+  await page.goto('/monitoring')
+  const plot = page.getByRole('slider', { name: '采样时间' })
+  await expect(plot.locator('polyline')).toHaveCount(2)
+  await plot.focus()
+  await expect(plot.locator('output')).toContainText('10 请求/秒')
+  await plot.press('ArrowLeft')
+  await expect(plot.locator('output')).toContainText('8 请求/秒')
+  await plot.press('Home')
+  await expect(plot.locator('output')).toContainText('0 请求/秒')
+  await plot.hover({ position: { x: 1, y: 10 } })
+  await expect(plot).toHaveAttribute('aria-valuenow', '0')
+})
+
+test('two-node rollout checks physical host identity and preserves deployment order', async ({ page }) => {
+  await installAuthenticatedFixtures(page)
+  const targets = ['first', 'alias', 'second'].map((name, i) => ({
+    id: name, name, status: 'ready', managed_host_id: i === 2 ? 'host-a' : 'host-b', connection_mode: 'agent',
+  }))
+  await page.route('**/api/v1/projects/project-1/runtime-targets*', route => route.fulfill({ json: { items: targets } }))
+  await page.route('**/api/v1/projects/project-1/environments*', route => route.fulfill({
+    json: { items: [{ id: 'dev', name: 'Staging QA', stage: 'development', application_id: 'application-1' }] },
+  }))
+  await page.goto('/projects/project-1/build-configurations?application_id=application-1')
+  await page.getByRole('button', { name: /编 *辑/ }).first().click()
+  const picker = page.locator('.ant-form-item').filter({ hasText: '双节点部署' }).last()
+  async function choose(index: number, label: string) {
+    const select = picker.locator('.ant-select').nth(index)
+    await select.click()
+    const input = select.getByRole('combobox')
+    await expect(input).toHaveAttribute('aria-expanded', 'true')
+    const list = await input.getAttribute('aria-controls')
+    await page.locator(`.ant-select-dropdown:has([id="${list}"]) .ant-select-item-option`).filter({ hasText: label }).click()
+    await expect(input).toHaveAttribute('aria-expanded', 'false')
+  }
+  await choose(0, 'Staging QA')
+  await choose(1, 'first')
+  await choose(2, 'alias')
+  await expect(picker.getByText('请选择两台不同的主机。')).toBeVisible()
+  const add = picker.getByRole('button', { name: '添加双节点' })
+  await expect(add).toBeDisabled()
+  await choose(2, 'second')
+  await add.click()
+  const rows = page.locator('.ant-form-item').filter({ has: page.locator('label').filter({ hasText: /^部署目标$/ }) })
+  await expect(rows.nth(0)).toContainText('first')
+  await expect(rows.nth(1)).toContainText('second')
 })

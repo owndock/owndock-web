@@ -6,6 +6,12 @@
 - npm 10+
 - OwnDock API on `http://127.0.0.1:8000` by default
 
+## Console UI
+
+Edit [DESIGN.md](../DESIGN.md) to change shared colors, typography, spacing and radii. Run `npm run design:generate` and include both generated files under `src/design-system`. The CSS variables drive the shell and pages. The JSON feeds the Ant Design theme. The build runs `npm run design:check` to detect stale outputs, mismatched palettes and low contrast in declared text pairs.
+
+Check keyboard navigation, both themes, Chinese and English, narrow screens and reduced motion. Inspect changed screenshots before accepting new platform baselines. Verify with `npm run test:e2e:visual -- --update-snapshots=none`.
+
 ## Development
 
 ```bash

@@ -17,7 +17,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e:live": "playwright test e2e/live-smoke.spec.ts --project=chromium",
-    "test:e2e:hermetic": "playwright test e2e/hermetic.spec.ts e2e/overview.spec.ts --project=chromium",
+    "test:e2e:hermetic": "playwright test e2e/hermetic.spec.ts e2e/overview.spec.ts e2e/panels.spec.ts --project=chromium",
     "test:e2e:visual": "playwright test e2e/visual.spec.ts",
     "test:e2e:disposable": "playwright test e2e/disposable.spec.ts --project=chromium",
     "test:e2e:disposable:stack": "sh tools/run-disposable-e2e.sh",
@@ -30,7 +30,9 @@
     "security:audit": "npm audit --audit-level=high",
     "release:check": "node tools/check-release-supply-chain.mjs",
     "ui:compat:check": "node tools/check-ui-compat.mjs",
-    "check": "npm run typecheck && npm run lint && npm run localization:check && npm run ui:compat:check && npm run release:check && npm run test"
+    "check": "npm run design:check && npm run typecheck && npm run lint && npm run localization:check && npm run ui:compat:check && npm run release:check && npm run test",
+    "design:generate": "node tools/design.mjs --write",
+    "design:check": "node tools/design.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "5.104.0",

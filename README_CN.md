@@ -72,4 +72,4 @@ flowchart LR
 
 </details>
 
-[前端开发](docs/development.md) · [API 契约](contracts/README.md) · [交付验收](docs/DELIVERY_ACCEPTANCE.md)
+[前端开发](docs/development.md) · [设计规范](DESIGN.md) · [API 契约](contracts/README.md) · [交付验收](docs/DELIVERY_ACCEPTANCE.md)

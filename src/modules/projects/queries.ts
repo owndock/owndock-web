@@ -1,3 +1,4 @@
+import { fetchOptions } from '../../shared/ui/resourcePages'
 import { queryOptions } from '@tanstack/react-query'
 
 import { getApplicationRoute, getArtifact, getArtifactEvidence, getBuild, getBuildConfiguration, getDeployment, getInternalRegistry, getSourceRepository, getVulnerabilityObservation, listApplicationRoutes, listApplications, listArtifactEvidence, listArtifacts, listArtifactVerifications, listBuildConfigurations, listBuilds, listDeployments, listEnvironments, listInternalRegistryImages, listProjectMembers, listProjectRuntimeInventory, listProjects, listRegistryCredentials, listReleases, listRepositoryCredentials, listRuntimeTargets, listSourceRepositories, type RuntimeContainerHealth, type RuntimeContainerState } from './api'
@@ -11,7 +12,10 @@ export const projectKeys = {
 export const projectsQuery = () => queryOptions({ queryKey: projectKeys.all, queryFn: listProjects })
 export const applicationsQuery = (id: string) => queryOptions({ queryKey: projectKeys.overview(id, 'applications'), queryFn: () => listApplications(id) })
 export const releasesQuery = (projectId: string, applicationId: string) => queryOptions({ queryKey: ['projects', projectId, 'applications', applicationId, 'releases'], queryFn: () => listReleases(projectId, applicationId), enabled: Boolean(projectId && applicationId) })
-export const environmentsQuery = (id: string) => queryOptions({ queryKey: projectKeys.overview(id, 'environments'), queryFn: () => listEnvironments(id) })
+export const environmentsQuery = (id: string, applicationId = '') => queryOptions({
+  queryKey: [...projectKeys.overview(id, 'environments'), applicationId],
+  queryFn: () => listEnvironments(id, applicationId),
+})
 export const targetsQuery = (id: string) => queryOptions({ queryKey: projectKeys.overview(id, 'targets'), queryFn: () => listRuntimeTargets(id) })
 export const runtimeInventoryQuery = (projectId: string, runtimeTargetId: string, includeAbsent: boolean, cursor: string, state: RuntimeContainerState | '', health: RuntimeContainerHealth | '') => queryOptions({ queryKey: ['projects', projectId, 'containers', runtimeTargetId, includeAbsent, state, health, cursor], queryFn: () => listProjectRuntimeInventory(projectId, runtimeTargetId, includeAbsent, cursor, state, health) })
 export const internalRegistryQuery = (projectId: string) => queryOptions({ queryKey: ['projects', projectId, 'internal-registry'], queryFn: () => getInternalRegistry(projectId) })
@@ -36,3 +40,12 @@ export const artifactEvidenceQuery = (projectId: string, artifactId: string) => 
 export const artifactEvidenceDetailQuery = (projectId: string, artifactId: string, evidenceId: string) => queryOptions({ queryKey: ['artifact-evidence', projectId, artifactId, evidenceId], queryFn: () => getArtifactEvidence(projectId, artifactId, evidenceId), enabled: Boolean(projectId && artifactId && evidenceId) })
 export const artifactVerificationsQuery = (projectId: string, artifactId: string) => queryOptions({ queryKey: ['artifact-verifications', projectId, artifactId], queryFn: () => listArtifactVerifications(projectId, artifactId) })
 export const vulnerabilityObservationQuery = (projectId: string, artifactId: string) => queryOptions({ queryKey: ['artifact-vulnerability', projectId, artifactId], queryFn: () => getVulnerabilityObservation(projectId, artifactId), retry: false })
+
+// Default selection and empty states only need a bounded first page.
+export const projectChoicesQuery = () => queryOptions({
+  queryKey: [...projectKeys.all, 'picker-first-page'],
+  queryFn: async ({ signal }) => {
+    const page = await fetchOptions({ kind: 'projects' }, signal)
+    return page.items.flatMap(row => 'name' in row ? [{ id: row.id, name: row.name }] : [])
+  },
+})

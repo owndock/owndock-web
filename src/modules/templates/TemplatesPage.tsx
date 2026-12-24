@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Card, Empty, Form, Input, InputNumber, Modal, Skeleton, Space, Tag, Typography } from 'antd'
+import { App, Button, Card, Empty, Form, Input, InputNumber, Modal, Skeleton, Space, Tabs, Tag, Typography } from 'antd'
 import { ArrowRight, Box, Cpu, HeartPulse, Library, LockKeyhole, Plus } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -11,6 +11,7 @@ import type { AppLocale } from '../../shared/config/i18n'
 import { useAuth } from '../identity/AuthContext'
 import { createCustomTemplate, type CreateTemplateRequest } from './api'
 import { formatBytes, templateText } from './format'
+import { PipelineCatalog } from './PipelineCatalog'
 import { templateKeys, templatesQuery } from './queries'
 
 interface TemplateForm {
@@ -29,13 +30,14 @@ interface TemplateForm {
 }
 
 export function TemplatesPage() {
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation()
   const locale: AppLocale = i18n.resolvedLanguage === 'en-US' ? 'en-US' : 'zh-CN'
   const english = locale === 'en-US'
   const { user } = useAuth()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { message } = App.useApp()
+  const [tab, setTab] = useState('apps')
   const [open, setOpen] = useState(false)
   const [form] = Form.useForm<TemplateForm>()
   const templates = useQuery(templatesQuery())
@@ -56,14 +58,19 @@ export function TemplatesPage() {
       <header className="page-heading">
         <div>
           <p className="page-kicker">{english ? 'Template catalog' : '模板目录'}</p>
-          <Typography.Title>{english ? 'Template library' : '模板库'}</Typography.Title>
+          <Typography.Title>{t('nav.templates')}</Typography.Title>
           <Typography.Paragraph type="secondary">
-            {english ? 'Create applications from built-in or organization templates.' : '使用内置模板或组织模板创建应用。'}
+            {english ? 'Reuse application settings and Git build stages.' : '复用应用配置和 Git 构建流程。'}
           </Typography.Paragraph>
         </div>
-        {canCreate ? <Button type="primary" icon={<Plus size={16} />} onClick={() => setOpen(true)}>{english ? 'Create template' : '新增模板'}</Button> : <Tag color="cyan">{english ? 'Catalog' : '目录'}</Tag>}
+        {tab === 'apps' && (canCreate ? <Button type="primary" icon={<Plus size={16} />} onClick={() => setOpen(true)}>{english ? 'Create template' : '新增模板'}</Button> : <Tag color="cyan">{english ? 'Catalog' : '目录'}</Tag>)}
       </header>
 
+      <Tabs activeKey={tab} onChange={setTab} items={[
+        { key: 'apps', label: english ? 'Application templates' : '应用模板' },
+        { key: 'pipelines', label: english ? 'CI/CD templates' : 'CI/CD 流水线模板' },
+      ]} />
+      {tab === 'pipelines' ? <PipelineCatalog english={english} /> : <>
       <DataSourceNotice kind="live" />
 
       {templates.isPending ? (
@@ -93,6 +100,7 @@ export function TemplatesPage() {
         </div>
       )}
 
+      </>}
       <Modal width={680} title={english ? 'Create custom template' : '新增自定义模板'} open={open} footer={null} destroyOnHidden onCancel={() => { setOpen(false); create.reset(); form.resetFields() }}>
         <Form<TemplateForm> form={form} layout="vertical" initialValues={{ dockerfile_path: 'Dockerfile', context_path: '.', cpu_milli: 500, memory_mib: 512, port_name: 'http', container_port: 8080 }} onFinish={(values) => create.mutate(values)}>
           {create.error instanceof ApiError ? <Typography.Paragraph type="danger">{create.error.message}</Typography.Paragraph> : null}

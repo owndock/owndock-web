@@ -1,6 +1,6 @@
 # 本地 GitHub 交付体验
 
-在这台 Mac 上打开 [演示 Web](http://127.0.0.1:5173/demo/login)，使用演示账号登录。5173 登录页可以切换开发与 CI/CD 演示。开发区仍连接原有 8000 服务。5174 已停用。演示 Web 使用同一份前端代码，API 在 18000 端口，使用 owndock_demo 数据库。两个组织使用各自的会话、项目和日志。开发机上的 .env.development.local 设置 VITE_LOCAL_WORKSPACES=1 启用此功能。
+打开 [OwnDock](http://127.0.0.1:5173/login)，登录后从项目列表进入 GitHub CI Demo。本机 Vite 通过 OWNDOCK_API_URL 连接 18000 端口的统一 API。数据库沿用 owndock_demo，现有 Webhook、Registry 和 Agent 保持原配置。
 
 1. 在 CI/CD 中选择 GitHub CI Demo，打开构建记录，查看源码提交、构建日志和镜像摘要。
 2. 在示例仓库修改 version 为新值并推送到 main。GitHub Push Webhook 会自动构建和部署。只在此仓库运行可信示例代码。
@@ -34,26 +34,28 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.owndock.hook.plist
 
 ## 统一入口验收
 
-在 5173 登录页选择“CI/CD 演示”，或从账户菜单切换工作区。开发工作区使用根路径，演示工作区使用 /demo。两边的登录会话分开保存，切换时不会把一个工作区的令牌提交给另一套 API。两个工作区共享浏览器源，只适合本机受信任的开发环境。部署正式版时不会启用本地转发。
+本机保留 local.owndock.demo 作为统一后端的启动项，local.owndock.api 已停用。不要同时启动旧服务。旧库保留供恢复使用，恢复旧备份后应先检查邀请是否已撤销。
 
-- [v7 构建](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/builds/f89528045f8644d4c31f8825a75229c7)对应 GitHub 提交 9e47d70。Webhook 投递 844e32ac-fd49-11f1-9f1d-b3add64fb288 返回 202，自动部署成功。
-- [容器](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/containers)可按实例查看日志，点击应用进入服务监控。
-- [镜像仓库](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/registry)的项目镜像列表来自制品记录。外部仓库的完整标签列表不在此范围内。
-- 本机执行 `~/.local/share/owndock-dev/backup.sh` 可备份两个业务库。备份目录位于同级 backups 下。已实测在无网络临时 MongoDB 中恢复。该备份包含敏感数据，未加密，仅限当前用户读取。镜像层、证书、密钥文件、Loki 和 Prometheus 数据需单独保存。
+登录后检查项目列表、构建历史、应用日志和监控。首次切换时请重新登录。
+
+- [v7 构建](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/builds/f89528045f8644d4c31f8825a75229c7)对应 GitHub 提交 9e47d70。Webhook 投递 844e32ac-fd49-11f1-9f1d-b3add64fb288 返回 202，自动部署成功。
+- [容器](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/containers)可按实例查看日志，点击应用进入服务监控。
+- [镜像仓库](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/registry)的项目镜像列表来自制品记录。外部仓库的完整标签列表不在此范围内。
+- 本机执行 `~/.local/share/owndock-dev/backup.sh` 可备份统一业务库和保留的旧库。备份目录位于同级 backups 下。已实测在无网络临时 MongoDB 中恢复。该备份包含敏感数据，未加密，仅限当前用户读取。镜像层、证书、密钥文件、Loki 和 Prometheus 数据需单独保存。
 
 ## 构建历史与回滚复查
 
-1. 打开[构建历史](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/builds?q=44330ae)。按应用、状态、触发来源和分支、标签或提交号组合筛选。上方进度对应筛选后的最新构建，成功数按构建状态统计，部署结果另计。
-2. 打开 [v9 构建](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/builds/98f6525beacf3778bff54689a6f8164e)，按阶段和关键词搜索最近 2000 条构建日志。点击左上角的构建按钮，返回时保留筛选条件。
+1. 打开[构建历史](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/builds?q=44330ae)。按应用、状态、触发来源和分支、标签或提交号组合筛选。上方进度对应筛选后的最新构建，成功数按构建状态统计，部署结果另计。
+2. 打开 [v9 构建](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/builds/98f6525beacf3778bff54689a6f8164e)，按阶段和关键词搜索最近 2000 条构建日志。点击左上角的构建按钮，返回时保留筛选条件。
 3. 本次 GitHub 推送 44330ae 触发了自动构建，独立仓库镜像摘要以 5fa492774b62 开头。自动部署成功后，服务监控显示请求速率、错误率、P95 和 P99，关联日志中可查到 flow v9 /ok。历史日志受保留时间限制。
-4. [回滚记录](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=f5dd31b143637f2880e9502cb8010fa0)将运行版本恢复到 v7。回滚不会改变 Git 分支，也不会改变原构建的部署成功状态。
+4. [回滚记录](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=f5dd31b143637f2880e9502cb8010fa0)将运行版本恢复到 v7。回滚不会改变 Git 分支，也不会改变原构建的部署成功状态。
 
 ## 编排和验证流水线
 
-打开[示例构建配置](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/build-configurations?application_id=f18ef79ce1add74afed58318a109e9ae)，点击编辑。检查名称对应 Git 仓库中 Dockerfile 的命名阶段，按排列顺序执行。示例依次运行 lint 和 test，最后构建 runtime。构建参数会保存在记录中，请勿填写密钥。
+打开[示例构建配置](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/build-configurations?application_id=f18ef79ce1add74afed58318a109e9ae)，点击编辑。检查名称对应 Git 仓库中 Dockerfile 的命名阶段，按排列顺序执行。示例依次运行 lint 和 test，最后构建 runtime。构建参数会保存在记录中，请勿填写密钥。
 
-- [失败记录](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/builds/318bfbc7ef32a8ee215d0fa1b31a6bed)中，提交 313edcc 的测试失败，未推送镜像，原服务仍返回 v7。
-- [成功记录](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/builds/657adc90111d749b48fe1de432d99b44)中，提交 1b0c816 的回调经重投后通过两项检查，自动推送并部署 v10。
+- [失败记录](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/builds/318bfbc7ef32a8ee215d0fa1b31a6bed)中，提交 313edcc 的测试失败，未推送镜像，原服务仍返回 v7。
+- [成功记录](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/builds/657adc90111d749b48fe1de432d99b44)中，提交 1b0c816 的回调经重投后通过两项检查，自动推送并部署 v10。
 
 从模板库选择项目并创建应用后，点击“创建配置”。系统会带入应用创建时保存的构建路径和运行设置。选择 Git 仓库和镜像仓库后再保存。
 
@@ -61,12 +63,12 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.owndock.hook.plist
 
 在项目的部署页点击“发起部署”，或在流水线的开发环境部署目标下选择发布策略。首次部署请用常规发布。蓝绿和灰度需要已接入 Agent 的主机、现有受管路由和可正常访问的服务首页。
 
-- [灰度记录](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=4c81fd75f9328707f1759ab5f0601364)将 v7 升级到 v10。新版本先接受内部检查，再依次接收 10%、50%、100% 的流量。
-- [蓝绿记录](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=a55e4e73b355f98926179a259665ce69)在检查通过后将全部流量一次切回 v7。
+- [灰度记录](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=4c81fd75f9328707f1759ab5f0601364)将 v7 升级到 v10。新版本先接受内部检查，再依次接收 10%、50%、100% 的流量。
+- [蓝绿记录](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=a55e4e73b355f98926179a259665ce69)在检查通过后将全部流量一次切回 v7。
 
 每阶段检查首页三次，间隔两秒。检查要求 HTTP 状态码为 200 至 399，响应体不超过 4 KiB。发布期间检查失败会尝试自动切回旧版，发布完成后需要手动回滚。
 
-[存储与网络](http://127.0.0.1:5173/demo/infrastructure?kind=network)可按主机查看网络、子网、网关及存储卷。支持搜索已加载的数据，列表不提供删除操作。
+[存储与网络](http://127.0.0.1:5173/infrastructure?kind=network)可按主机查看网络、子网、网关及存储卷。支持搜索已加载的数据，列表不提供删除操作。
 
 ## 自定义发布与监控回滚
 
@@ -76,43 +78,43 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.owndock.hook.plist
 
 维护者可勾选“发布后持续监控”。部署成功后，展开发布策略下的监控状态，可对比当前窗口和创建部署前同样时长的旧版数据。没有历史数据时显示“暂无数据”。连续两个窗口同类指标超限后，系统会请求回滚到同一应用、环境和运行目标上一次成功的版本。生产环境仍需审批。点击“查看回滚结果”可跟踪进度。样本不足时重新计数，有更新部署时旧任务停止。
 
-- [正常发布](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=1ac01d1913bd21184fd5568ef1e0625e)通过 25% 和 100% 两个观察阶段。
-- [样本不足回滚](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=69b5f1ef7debf171cf16ac4299a8255e)在 15% 阶段停止并切回 v7。此记录使用故意调高的请求数，仅用于验证回滚。
-- [持续监控实测](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=7df8ca6e9ac491828ac1e9c28e6fe803)中，v10 通过 25% 灰度和全量检查后开始接收慢请求。两个 60 秒窗口的 P95 分别为 481.3 和 485.5 毫秒，超过 100 毫秒上限。两次检查之间重启了演示 API。系统只创建了一条[回滚记录](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=227527a6f24b78f340dfccc7ac19e81b)，已恢复 v7。
+- [正常发布](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=1ac01d1913bd21184fd5568ef1e0625e)通过 25% 和 100% 两个观察阶段。
+- [样本不足回滚](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=69b5f1ef7debf171cf16ac4299a8255e)在 15% 阶段停止并切回 v7。此记录使用故意调高的请求数，仅用于验证回滚。
+- [持续监控实测](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=7df8ca6e9ac491828ac1e9c28e6fe803)中，v10 通过 25% 灰度和全量检查后开始接收慢请求。两个 60 秒窗口的 P95 分别为 481.3 和 485.5 毫秒，超过 100 毫秒上限。两次检查之间重启了演示 API。系统只创建了一条[回滚记录](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=227527a6f24b78f340dfccc7ac19e81b)，已恢复 v7。
 
 ## 5xx 故障演练
 
-[查看 v10 发布记录](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=3b58e3567bd78eb977912f76abfe839d)。灰度 25% 和全量发布通过后，演练停止了这个版本的容器，网关实际返回 502，演示服务短暂不可用。旧版发布前的错误率为 0%，新版连续两个 60 秒窗口均为 100%，超过 5% 上限。此次未设置延迟阈值。系统只发起了一次[回滚到 v7](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=ec911a369c496d08d1b8696a3d62d38d)。
+[查看 v10 发布记录](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=3b58e3567bd78eb977912f76abfe839d)。灰度 25% 和全量发布通过后，演练停止了这个版本的容器，网关实际返回 502，演示服务短暂不可用。旧版发布前的错误率为 0%，新版连续两个 60 秒窗口均为 100%，超过 5% 上限。此次未设置延迟阈值。系统只发起了一次[回滚到 v7](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=ec911a369c496d08d1b8696a3d62d38d)。
 
 展开监控结果，点击“创建服务告警”可预填服务范围和阈值。错误率 0.05 表示 5%。保存后规则监控整个服务。演练只验证了预填，没有发送外部通知。
 
 ## 存储卷与网络
 
-1. 在[运行目标](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/runtime-targets)的“存储卷与网络”里选择已就绪的 Agent，创建卷或桥接网络。
+1. 在[运行目标](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/runtime-targets)的“存储卷与网络”里选择已就绪的 Agent，创建卷或桥接网络。
 2. 手动部署时展开“挂载存储卷或加入网络”。每个目标最多可选 8 个卷和 8 个附加网络。卷名和网络名各自不能重复，挂载路径不能相同或互相包含。挂载到 /data、/mnt 或其子目录，需要保护文件时选择只读。
 3. 在容器页用“管理网络”临时加入或退出网络。重建后按部署配置生效。卸载卷需要重新部署并取消挂载。
 4. 确认没有容器占用后再删除。删除卷会清除卷内文件，请先备份。演练验证了只读挂载、网络热插拔和占用时拒绝删除，测试卷与网络已清理。
 
 ## 构建与模板
 
-- 构建配置保留最近 20 个历史版本。恢复会生成新版本。定时构建按分钟间隔或五段式 Cron（UTC）运行，提交未变化也会构建。[定时构建样例](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/builds/b942b4f2baf3943e6de76ed678abb1cd)完成后已关闭定时任务。
-- 在模板库选择项目，使用“从 Git 构建并部署”，选择已接入的仓库、镜像仓库和运行目标。[示例应用](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=cf79083354023ff2e7dc0cbc82525809)部署到开发环境，未配置公网入口。
+- 构建配置保留最近 20 个历史版本。恢复会生成新版本。定时构建按分钟间隔或五段式 Cron（UTC）运行，提交未变化也会构建。[定时构建样例](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/builds/b942b4f2baf3943e6de76ed678abb1cd)完成后已关闭定时任务。
+- 在模板库选择项目，使用“从 Git 构建并部署”，选择已接入的仓库、镜像仓库和运行目标。[示例应用](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=cf79083354023ff2e7dc0cbc82525809)部署到开发环境，未配置公网入口。
 
 
 ## 多资源自动部署演练
 
-在[示例流水线](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/build-configurations?application_id=f5839fbc48b69ee09e03d31994b742d9&build_configuration_id=fc3ea80791f12d3251002942eddd6a6d)中，关闭详情后点击“编辑”，在自动部署目标下展开“挂载存储卷或加入网络”。更换运行目标后需要重新选择资源。只有维护者和所有者可以修改已挂载资源的流水线。
+在[示例流水线](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/build-configurations?application_id=f5839fbc48b69ee09e03d31994b742d9&build_configuration_id=fc3ea80791f12d3251002942eddd6a6d)中，关闭详情后点击“编辑”，在自动部署目标下展开“挂载存储卷或加入网络”。更换运行目标后需要重新选择资源。只有维护者和所有者可以修改已挂载资源的流水线。
 
-- [Git 构建](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/builds/99ae5837b6d9f5ac14692683f2c15153)将两个卷和两个网络保存到构建快照。[自动部署](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=44c7e33d2f0411111e95dc3a1d653f28)沿用该快照。
-- [Cron 构建](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/builds/2dbf84a57afed44dd9413098c6043777)触发一次后已关闭。配置详情列出最近 10 次定时构建。示例表达式 `0 1 * * 1-5` 表示每周一至周五北京时间 09:00。
-- [回滚](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=3f1aca0cc9dc9c5dfb3872540f2eba4c)保留当前部署的挂载，不会恢复卷内文件。新旧容器可能同时访问可写卷，请确认应用支持并发访问。
-- [当前示例](http://127.0.0.1:5173/demo/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=bd04a4fc402626f081b14d4c83d64866)保留 multi-demo-a 和 multi-demo-b 两组资源。/data/a 只读，/mnt/b 可写。两个网络都可访问示例服务。项目页面刷新部署数据时会提示新完成的发布结果，点击通知可查看详情。
+- [Git 构建](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/builds/99ae5837b6d9f5ac14692683f2c15153)将两个卷和两个网络保存到构建快照。[自动部署](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=44c7e33d2f0411111e95dc3a1d653f28)沿用该快照。
+- [Cron 构建](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/builds/2dbf84a57afed44dd9413098c6043777)触发一次后已关闭。配置详情列出最近 10 次定时构建。示例表达式 `0 1 * * 1-5` 表示每周一至周五北京时间 09:00。
+- [回滚](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=3f1aca0cc9dc9c5dfb3872540f2eba4c)保留当前部署的挂载，不会恢复卷内文件。新旧容器可能同时访问可写卷，请确认应用支持并发访问。
+- [当前示例](http://127.0.0.1:5173/projects/792c7e717752e1eb68570ebf66624916/deployments?deployment_id=bd04a4fc402626f081b14d4c83d64866)保留 multi-demo-a 和 multi-demo-b 两组资源。/data/a 只读，/mnt/b 可写。两个网络都可访问示例服务。项目页面刷新部署数据时会提示新完成的发布结果，点击通知可查看详情。
 
 ## 飞书业务告警
 
-[告警中心](http://127.0.0.1:5173/demo/alerts) 中的“飞书 · 演示业务告警”接收 GitHub CI Demo 项目的触发和恢复事件。演示服务启动时加载本机私有文件，数据库仅保存 secret://feishu-demo 引用。轮换机器人地址后需要重新验证。请勿将密钥文件提交到仓库。
+[告警中心](http://127.0.0.1:5173/alerts) 中的“飞书 · 演示业务告警”接收 GitHub CI Demo 项目的触发和恢复事件。统一服务启动时加载本机私有文件，数据库仅保存 secret://feishu-demo 引用。轮换机器人地址后需要重新验证。请勿将密钥文件提交到仓库。
 
-[查看实测事件](http://127.0.0.1:5173/demo/alerts/7b8c2bb989cfd8beae4d56061a9ad392)。规则监控 template-qa 开发环境的网关 5xx 错误率，每分钟检查一次，要求连续一分钟高于 5%。计算错误率使用四分钟滑动窗口，恢复通知会晚于容器恢复。没有请求时保持原状态。该规则不检测完全无流量时的停机。
+[查看实测事件](http://127.0.0.1:5173/alerts/7b8c2bb989cfd8beae4d56061a9ad392)。规则监控 template-qa 开发环境的网关 5xx 错误率，每分钟检查一次，要求连续一分钟高于 5%。计算错误率使用四分钟滑动窗口，恢复通知会晚于容器恢复。没有请求时保持原状态。该规则不检测完全无流量时的停机。
 
 示例服务使用独立的本地域名，可用以下命令检查。
 

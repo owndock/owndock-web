@@ -1,6 +1,7 @@
 import { parseDate } from '../../shared/lib/parseDate'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Card, Empty, InputNumber, Segmented, Select, Space, Table, Typography } from 'antd'
+import { Button, Card, Empty, InputNumber, Segmented, Space, Table, Typography } from 'antd'
+import { Select } from '../../shared/ui/Select'
 import { Activity, RefreshCw, Search } from 'lucide-react'
 import { useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -9,11 +10,9 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import type { TraceSearchQuery, TraceSummary } from './api'
 import { formatDuration } from './format'
 import { traceSearchQuery } from './queries'
-import { applicationsQuery, deploymentsQuery, environmentsQuery, projectsQuery } from '../projects/queries'
+import { projectChoicesQuery } from '../projects/queries'
 import { DataSourceNotice } from '../../shared/ui/DataSourceNotice'
 import { formatAppDateTime } from '../../shared/lib/dateTime'
-import { resourceOptions } from '../../shared/ui/resourceOptions'
-import { enumLabel } from '../../shared/ui/enumLabel'
 import { appendRetention } from '../../shared/lib/retention'
 
 type Range = '1h' | '6h' | '24h' | 'custom'
@@ -23,13 +22,10 @@ export function TracesPage() {
   const english = i18n.resolvedLanguage === 'en-US'
   const navigate = useNavigate()
   const [search, setSearch] = useSearchParams()
-  const projects = useQuery(projectsQuery())
+  const projects = useQuery(projectChoicesQuery())
   const range = normalizeRange(search.get('range'), search)
   const selectedProject = search.get('project_id') ?? projects.data?.[0]?.id ?? ''
   const selectedApplication = search.get('application_id') ?? ''
-  const applications = useQuery({ ...applicationsQuery(selectedProject), enabled: Boolean(selectedProject) })
-  const environments = useQuery({ ...environmentsQuery(selectedProject), enabled: Boolean(selectedProject) })
-  const deployments = useQuery({ ...deploymentsQuery(selectedProject), enabled: Boolean(selectedProject) })
 
   useEffect(() => {
     if (!search.get('project_id') && projects.data?.[0]?.id) {
@@ -75,10 +71,10 @@ export function TracesPage() {
 
     <Card className="control-card trace-filter-card">
       <div className="trace-filter-grid">
-        <Select showSearch optionFilterProp="label" loading={projects.isPending} value={selectedProject || undefined} placeholder={english ? 'Select Project' : '选择项目'} onChange={(value) => update('project_id', value ?? '', ['application_id', 'environment_id', 'deployment_id'])} options={resourceOptions(projects.data, selectedProject, (project) => project.name, english)} />
-        <Select allowClear showSearch optionFilterProp="label" loading={applications.isPending && Boolean(selectedProject)} disabled={!selectedProject} value={selectedApplication || undefined} onChange={(value) => update('application_id', value ?? '', ['deployment_id'])} placeholder={english ? 'Application' : '应用'} options={resourceOptions(applications.data, selectedApplication, (item) => item.name, english)} />
-        <Select allowClear showSearch optionFilterProp="label" loading={environments.isPending && Boolean(selectedProject)} disabled={!selectedProject} value={search.get('environment_id') || undefined} onChange={(value) => update('environment_id', value ?? '', ['deployment_id'])} placeholder={english ? 'Environment' : '环境'} options={resourceOptions(environments.data, search.get('environment_id'), (item) => `${item.name} · ${enumLabel(item.stage, english)}`, english)} />
-        <Select allowClear showSearch optionFilterProp="label" loading={deployments.isPending && Boolean(selectedProject)} disabled={!selectedProject} value={search.get('deployment_id') || undefined} onChange={(value) => update('deployment_id', value ?? '')} placeholder={english ? 'Deployment' : '部署'} options={resourceOptions((deployments.data ?? []).filter((item) => (!selectedApplication || item.application_id === selectedApplication) && (!search.get('environment_id') || item.environment_id === search.get('environment_id'))), search.get('deployment_id'), (item) => `${item.id.slice(0, 12)} · ${enumLabel(item.status, english)}`, english)} />
+        <Select remote={{ kind: 'projects' }} loading={projects.isPending} value={selectedProject || undefined} placeholder={english ? 'Select Project' : '选择项目'} onChange={(value) => update('project_id', value ?? '', ['application_id', 'environment_id', 'deployment_id'])} />
+        <Select allowClear remote={{ kind: 'applications', project: selectedProject }} disabled={!selectedProject} value={selectedApplication || undefined} onChange={(value) => update('application_id', value ?? '', ['environment_id','deployment_id'])} placeholder={english ? 'Application' : '应用'} />
+        <Select allowClear remote={{ kind: 'environments', project: selectedProject, application: selectedApplication }} disabled={!selectedProject} value={search.get('environment_id') || undefined} onChange={(value) => update('environment_id', value ?? '', ['deployment_id'])} placeholder={english ? 'Environment' : '环境'} />
+        <Select allowClear remote={{ kind: 'deployments', project: selectedProject, application: selectedApplication, environment: search.get('environment_id') ?? '' }} disabled={!selectedProject} value={search.get('deployment_id') || undefined} onChange={(value) => update('deployment_id', value ?? '')} placeholder={english ? 'Deployment' : '部署'} />
         <Button type="primary" icon={<Search size={15} />} onClick={applySearch}>{english ? 'Search' : '查询'}</Button>
       </div>
       <div className="trace-duration-filters">

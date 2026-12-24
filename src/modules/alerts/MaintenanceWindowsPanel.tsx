@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Empty, Form, Input, Modal, Select, Skeleton, Space, Switch, Table, Tag, Typography } from 'antd'
+import { Alert, App, Button, Empty, Form, Input, Modal, Skeleton, Space, Switch, Table, Tag, Typography } from 'antd'
+import { Select } from '../../shared/ui/Select'
 import { CalendarClock, Pencil } from 'lucide-react'
 import { useState } from 'react'
 
@@ -117,8 +118,7 @@ export function MaintenanceWindowsPanel({
     <div className="demo-toolbar">
       <Select<string>
         allowClear
-        showSearch
-        optionFilterProp="label"
+        remote={{ kind: 'projects' }}
         {...(projectId !== undefined ? { value: projectId } : {})}
         placeholder={english ? 'Select Project' : '选择项目'}
         style={{ minWidth: 180 }}
@@ -169,9 +169,9 @@ export function MaintenanceWindowsPanel({
         </Space>
         <Alert type="info" showIcon title={english ? 'Leave all scope fields empty to cover the entire Project.' : '作用域全部留空时，维护窗口覆盖整个项目。'} />
         {(applications.isError || environments.isError || targets.isError) ? <Alert type="warning" showIcon title={english ? 'Some authorized scope options could not be loaded.' : '部分授权作用域选项加载失败。'} /> : null}
-        <Form.Item name="application_id" label={english ? 'Application scope' : '应用作用域'}><Select allowClear showSearch optionFilterProp="label" loading={applications.isPending} options={resourceOptions(applications.data, selectedApplicationId, (item) => item.name, english)} onChange={() => form.resetFields(['environment_id'])} /></Form.Item>
-        <Form.Item name="environment_id" label={english ? 'Environment scope' : '环境作用域'}><Select allowClear showSearch optionFilterProp="label" disabled={!selectedApplicationId} loading={environments.isPending} options={resourceOptions(environments.data, selectedEnvironmentId, (item) => item.name, english)} /></Form.Item>
-        <Form.Item name="runtime_target_id" label={english ? 'Runtime Target scope' : '运行目标作用域'}><Select allowClear showSearch optionFilterProp="label" loading={targets.isPending} options={resourceOptions(targets.data, selectedRuntimeTargetId, (item) => item.name, english)} /></Form.Item>
+        <Form.Item name="application_id" label={english ? 'Application scope' : '应用作用域'}><Select allowClear remote={{ kind: 'applications', project: projectId }} loading={applications.isPending} options={resourceOptions(applications.data, selectedApplicationId, (item) => item.name, english)} onChange={() => form.resetFields(['environment_id'])} /></Form.Item>
+        <Form.Item name="environment_id" label={english ? 'Environment scope' : '环境作用域'}><Select allowClear remote={{ kind: 'environments', project: projectId, application: selectedApplicationId }} disabled={!selectedApplicationId} loading={environments.isPending} options={resourceOptions(environments.data?.filter(e => e.application_id === selectedApplicationId), selectedEnvironmentId, (item) => item.name, english)} /></Form.Item>
+        <Form.Item name="runtime_target_id" label={english ? 'Runtime Target scope' : '运行目标作用域'}><Select allowClear remote={{ kind: 'targets', project: projectId }} loading={targets.isPending} options={resourceOptions(targets.data, selectedRuntimeTargetId, (item) => item.name, english)} /></Form.Item>
         <Space className="modal-actions"><Button onClick={closeModal}>{english ? 'Cancel' : '取消'}</Button><Button type="primary" htmlType="submit" disabled={!projectId || access.isPending || !access.canMaintain} loading={create.isPending || update.isPending} icon={<CalendarClock size={15} />}>{editing ? (english ? 'Save window' : '保存窗口') : (english ? 'Schedule window' : '安排窗口')}</Button></Space>
       </Form>
     </Modal>

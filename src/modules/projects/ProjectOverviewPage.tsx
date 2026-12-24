@@ -39,7 +39,7 @@ export function ProjectOverviewPage() {
   if (!projectId) return <Navigate to="/projects" replace />
 
   return (
-    <div className="page-stack">
+    <div className="page-stack project-overview">
       <header className="page-heading overview-heading">
         <div>
           <p className="page-kicker">{english ? 'Project overview' : '项目概览'}</p>

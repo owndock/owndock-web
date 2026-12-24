@@ -1,6 +1,7 @@
 import { PanelTitle } from '../../shared/ui/PanelTitle'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Descriptions, Empty, Form, Input, InputNumber, Modal, Select, Skeleton, Space, Table, Tag, Timeline, Typography } from 'antd'
+import { Alert, App, Button, Card, Descriptions, Empty, Form, Input, InputNumber, Modal, Skeleton, Space, Table, Tag, Timeline, Typography } from 'antd'
+import { Select } from '../../shared/ui/Select'
 import { Activity, ArrowLeft, BellRing, CheckCircle2, FileText, Gauge, ScrollText, UserRoundPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -139,7 +140,7 @@ export function AlertDetailPage() {
 
     <Modal title={actionTitle(action, english)} open={Boolean(action)} footer={null} destroyOnHidden onCancel={() => { setAction(undefined); mutation.reset(); form.resetFields() }}>
       <Form form={form} layout="vertical" initialValues={{ minutes: 60 }} onFinish={(values) => action && mutation.mutate({ item, kind: action, values })}>
-        {action === 'assign' ? <><Form.Item name="assignee_id" label={english ? 'Assignee' : '负责人'} rules={[{ required: true }]}><Select autoFocus showSearch optionFilterProp="label" loading={projectMembers.isPending || organizationUsers.isPending} placeholder={english ? 'Select an authorized Project member' : '选择已授权项目成员'} notFoundContent={english ? 'No assignable members' : '暂无可指派成员'} options={assigneeOptions} /></Form.Item>{projectMembers.isError || organizationUsers.isError ? <Alert type="warning" showIcon title={english ? 'Some assignable members could not be loaded.' : '部分可指派成员加载失败。'} /> : null}</> : null}
+        {action === 'assign' ? <><Form.Item name="assignee_id" label={english ? 'Assignee' : '负责人'} rules={[{ required: true }]}><Select autoFocus searchable loading={projectMembers.isPending || organizationUsers.isPending} placeholder={english ? 'Select an authorized Project member' : '选择已授权项目成员'} notFoundContent={english ? 'No assignable members' : '暂无可指派成员'} options={assigneeOptions} /></Form.Item>{projectMembers.isError || organizationUsers.isError ? <Alert type="warning" showIcon title={english ? 'Some assignable members could not be loaded.' : '部分可指派成员加载失败。'} /> : null}</> : null}
         {action === 'silence' ? <Form.Item name="minutes" label={english ? 'Silence duration (minutes)' : '静默时长（分钟）'} rules={[{ required: true }]}><InputNumber min={5} max={43_200} autoFocus /></Form.Item> : null}
         {action !== 'assign' ? <Form.Item name="reason" label={english ? 'Reason' : '原因'} rules={action === 'silence' ? [{ required: true, max: 500 }] : [{ max: 500 }]}><Input.TextArea rows={3} /></Form.Item> : null}
         <Space className="modal-actions"><Button onClick={() => setAction(undefined)}>{english ? 'Cancel' : '取消'}</Button><Button type="primary" danger={action === 'resolve'} htmlType="submit" loading={mutation.isPending}>{english ? 'Confirm' : '确认'}</Button></Space>

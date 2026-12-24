@@ -28,7 +28,7 @@ const statusColor: Record<ManagedHost['status'], string> = {
 
 export function HostsPage() {
   const { user } = useAuth()
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation()
   const english = i18n.resolvedLanguage === 'en-US'
   const locale = english ? 'en-US' : 'zh-CN'
   const navigate = useNavigate()
@@ -76,7 +76,7 @@ export function HostsPage() {
       <header className="page-heading">
         <div>
           <p className="page-kicker">{english ? 'Managed infrastructure' : '受管基础设施'}</p>
-          <Typography.Title>{english ? 'Managed hosts' : '主机'}</Typography.Title>
+          <Typography.Title>{t('nav.hosts')}</Typography.Title>
           <Typography.Paragraph type="secondary">{english ? 'View and manage the hosts that run your applications.' : '查看和管理运行应用的主机。'}</Typography.Paragraph>
         </div>
         {canCreate ? <Button type="primary" icon={<CirclePlus size={16} />} onClick={() => setOpen(true)}>{english ? 'Register host' : '注册主机'}</Button> : null}
@@ -102,7 +102,7 @@ export function HostsPage() {
               rowKey="id"
               dataSource={data}
               pagination={{ pageSize: 20, hideOnSinglePage: true }}
-              scroll={{ x: 850 }}
+              scroll={{ x: 1060 }}
               onRow={(host) => ({ onClick: () => void navigate(`/managed-hosts/${host.id}`) })}
               columns={[
                 { title: english ? 'Host' : '主机', key: 'host', render: (_, host) => <span className="host-name-cell"><Server /><span><strong>{host.name}</strong><small>{host.id}</small></span></span> },
@@ -110,7 +110,7 @@ export function HostsPage() {
                 { title: english ? 'Agent / Protocol' : 'Agent / 协议', key: 'agent', render: (_, host) => host.connection_mode === 'agent' ? `${host.agent_version ?? '—'} / ${host.protocol_version ?? '—'}` : '—' },
                 { title: english ? 'Capabilities' : '能力', dataIndex: 'capabilities', render: (values: string[]) => values.length ? <span className="capability-tags">{values.map((value) => <Tag key={value}>{value}</Tag>)}</span> : '—' },
                 { title: english ? 'Status' : '状态', dataIndex: 'status', render: (value: ManagedHost['status']) => <Tag color={statusColor[value]}>{enumLabel(value, english)}</Tag> },
-                { title: english ? 'Last seen' : '最后在线', dataIndex: 'last_seen_at', render: (value?: string) => formatHostDate(value, locale) },
+                { title: english ? 'Last seen' : '最后在线', width: 210, dataIndex: 'last_seen_at', render: (value?: string) => formatHostDate(value, locale) },
                 { title: '', width: 54, render: () => <ArrowRight size={15} /> },
               ]}
             />
@@ -128,7 +128,7 @@ export function HostsPage() {
           ) : (
             <>
               <Typography.Paragraph type="secondary">{english ? 'Enter all SSH fields. OwnDock stores only the external secret reference.' : '请填写全部 SSH 信息。OwnDock 只保存外部密钥引用。'}</Typography.Paragraph>
-              <Form.Item name="direct_ssh_ref" label="Secret reference" rules={[{ required: true, pattern: /^secret:\/\/[a-z0-9][a-z0-9-]{0,62}$/ }]}><Input placeholder="secret://prod-node-key" /></Form.Item>
+              <Form.Item name="direct_ssh_ref" label={english ? 'Secret reference' : '密钥引用'} rules={[{ required: true, pattern: /^secret:\/\/[a-z0-9][a-z0-9-]{0,62}$/ }]}><Input placeholder="secret://prod-node-key" /></Form.Item>
               <Form.Item name="direct_ssh_address" label={english ? 'Fixed address' : '固定地址'} rules={[{ required: true, min: 3, max: 255 }]}><Input placeholder="host.example.com:22" /></Form.Item>
               <Form.Item name="direct_ssh_user" label={english ? 'SSH user' : 'SSH 用户'} rules={[{ required: true, pattern: /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,31}$/ }]}><Input placeholder="owndock" /></Form.Item>
               <Form.Item name="direct_ssh_host_key_sha256" label={english ? 'Pinned host-key fingerprint' : '固定 Host Key 指纹'} rules={[{ required: true, pattern: /^SHA256:[A-Za-z0-9+/]{43}$/ }]}><Input placeholder="SHA256:…" /></Form.Item>

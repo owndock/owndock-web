@@ -1,4 +1,3 @@
-import { workspaceBase } from '../../shared/config/workspace'
 import { apiClient } from '../../shared/api/client'
 import { createApiError } from '../../shared/api/errors'
 import { getApiLanguage } from '../../shared/config/i18n'
@@ -51,7 +50,7 @@ export async function createLogExport(request: LogExportInput) {
 
 export async function downloadLogExport(item: LogExport) {
   const session = getSession()
-  const response = await fetch(`${workspaceBase}/api/v1/log-exports/${encodeURIComponent(item.id)}/content`, {
+  const response = await fetch(`/api/v1/log-exports/${encodeURIComponent(item.id)}/content`, {
     headers: {
       Accept: 'application/gzip',
       'Accept-Language': getApiLanguage(),
@@ -82,7 +81,7 @@ export async function streamRuntimeLogs(
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined && value !== '') params.set(key, String(value))
   }
-  const response = await fetch(`${workspaceBase}/api/v1/logs/stream?${params.toString()}`, {
+  const response = await fetch(`/api/v1/logs/stream?${params.toString()}`, {
     method: 'GET',
     headers: {
       Accept: 'text/event-stream',

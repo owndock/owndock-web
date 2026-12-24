@@ -1,0 +1,60 @@
+/* Generated from DESIGN.md by npm run design:generate */
+:root {
+  color-scheme: dark;
+  --canvas: #090E1A;
+  --surface: #111827;
+  --elevated: #192338;
+  --soft: #162034;
+  --track: #253451;
+  --line: #26334B;
+  --border: #40516C;
+  --ink: #EAF1FC;
+  --muted: #A8B8D0;
+  --placeholder: #92A6C2;
+  --accent: #60A5FA;
+  --accent-bg: #19345C;
+  --cyan: #22D3EE;
+  --good: #34D399;
+  --warning: #FBBF24;
+  --warning-bg: #392C1B;
+  --danger: #F87171;
+  --danger-bg: #412330;
+  --space-icon: 6px;
+  --space-action: 8px;
+  --space-filter: 12px;
+  --space-section: 16px;
+  --space-panel: 20px;
+  --space-page: 24px;
+  --space-major: 32px;
+  --radius-control: 8px;
+  --radius-panel: 12px;
+  --radius-dialog: 16px;
+  --heading-size: 26px;
+  --heading-weight: 650;
+  --heading-line: 34px;
+  --font-code: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --code-size: 12px;
+  --code-line: 20px;
+  --feedback: 160ms ease-out;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --canvas: #F6F8FC;
+  --surface: #FFFFFF;
+  --elevated: #FFFFFF;
+  --soft: #F1F5FB;
+  --track: #E5ECF7;
+  --line: #DDE5F0;
+  --border: #BFCEE2;
+  --ink: #15243D;
+  --muted: #50637E;
+  --placeholder: #61738B;
+  --accent: #1D55C4;
+  --accent-bg: #E8F1FF;
+  --cyan: #076F83;
+  --good: #047857;
+  --warning: #93560C;
+  --warning-bg: #FFF3DF;
+  --danger: #C02636;
+  --danger-bg: #FFECEE;
+}

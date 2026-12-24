@@ -1,4 +1,6 @@
-import { Alert, Progress, Button, Drawer, Input, InputNumber, Popconfirm, Select, Space, Typography } from 'antd'
+import { ContainerDiagnostics } from './ContainerDiagnostics'
+import { Alert, Progress, Button, Drawer, Input, InputNumber, Popconfirm, Space, Typography } from 'antd'
+import { Select } from '../../shared/ui/Select'
 import { maxTransfer, volumeTransfer, findTransfer, cancelTransfer, type Checkpoint } from './volumeTransfer'
 import { useState } from 'react'
 import { apiClient } from '../../shared/api/client'
@@ -111,12 +113,13 @@ export function ContainerWorkspace({ project, item, english }: { project: string
   return <>
     <Button size="small" onClick={() => { clear(); setMount(''); setReplicas(undefined);setScale(undefined); setMounts([]); setCpu(0); setMemory(0); setOpen(true); void perform('inspect') }}>{english ? 'Files & limits' : '文件与配额'}</Button>
     <Drawer title={item.name} open={open} onClose={() => { clear(); setOpen(false) }} closable={!pending} keyboard={!pending} mask={{closable:!pending}} size={520}>
-      <Space orientation="vertical" size="middle" style={{ width:'100%' }}>
+      <Space className="container-workspace" orientation="vertical" size="middle">
+        {open && <ContainerDiagnostics project={project} item={item} english={english} />}
         {error && <Alert type="error" title={error} />}
         {notice && <Alert type="success" title={notice} />}
         <Typography.Title level={5}>{english ? 'Live resource limits' : '运行资源限制'}</Typography.Title>
         <Typography.Text type="secondary">{english ? 'Applies to this container. Redeploying restores the release settings.' : '仅修改当前容器，重新部署后使用发布版本的配置。'}</Typography.Text>
-        <Space wrap>
+        <Space className="limit-fields" wrap>
           <label>{english ? 'CPU (m)' : 'CPU（毫核）'} <InputNumber disabled={pending || !!scale || !!replicas} min={10} max={64000} precision={0} value={cpu} onChange={n => setCpu(n ?? 0)} /></label>
           <label>{english ? 'Memory (MiB)' : '内存（MiB）'} <InputNumber disabled={pending || !!replicas} min={16} max={1048576} precision={0} value={memory} onChange={n => setMemory(n ?? 0)} /></label>
           <Popconfirm title={english ? 'Lowering memory may stop this container. Apply?' : '降低内存可能导致容器停止，确认修改？'} onConfirm={()=>perform('limits',{cpu_milli:cpu,memory_mib:memory})}>
@@ -127,7 +130,7 @@ export function ContainerWorkspace({ project, item, english }: { project: string
         <Typography.Text>{replicas ? (english ? 'Ready' : '就绪副本')+' '+ready+' · '+replicas.min+' – '+replicas.max : (english ? 'Off' : '未启用')}</Typography.Text>
         <Typography.Paragraph type="secondary">{english ? 'Stateless services on one node only. Requires a managed gateway, health check, CPU and memory limits, no mounts or extra networks. Choose either CPU or replica scaling.' : '适用于同一节点上的无状态服务。需要受管网关、健康检查和 CPU、内存配额，不能挂载卷或额外网络。与 CPU 自动扩缩容二选一。'}</Typography.Paragraph>
         <Typography.Paragraph type="secondary">{english ? 'Add one replica after 3 samples at ≥80% average CPU usage. Remove one after 6 below 30%. Sample every 15 seconds, then wait 2 minutes after each change.' : '每 15 秒检查平均 CPU 配额使用率。连续 3 次达到 80% 增加一个副本，连续 6 次低于 30% 减少一个副本。调整后等待 2 分钟。'}</Typography.Paragraph>
-        <Space wrap>
+        <Space className="limit-fields" wrap>
           <label>{english ? 'Min replicas' : '最少副本'} <InputNumber disabled={pending} min={1} max={8} precision={0} value={minimum} onChange={n=>setMinimum(n ?? 0)} /></label>
           <label>{english ? 'Max replicas' : '最多副本'} <InputNumber disabled={pending} min={1} max={8} precision={0} value={maximum} onChange={n=>setMaximum(n ?? 0)} /></label>
           <Popconfirm title={english ? 'Run additional copies of this service?' : '确认允许同时运行多个服务实例？'} onConfirm={()=>perform('replicas',{replicas:{min:minimum,max:maximum}})}>
@@ -139,7 +142,7 @@ export function ContainerWorkspace({ project, item, english }: { project: string
         <Typography.Title level={5}>{english ? 'Automatic CPU scaling' : 'CPU 自动扩缩容'}</Typography.Title>
         <Typography.Text>{scale ? (english ? 'Enabled' : '已启用') + ' · ' + scale.min_milli + ' – ' + scale.max_milli + ' m' : (english ? 'Off' : '未启用')}</Typography.Text>
         <Typography.Paragraph type="secondary">{english ? 'Applies to this service on this node across releases. Every 15s, check usage against the CPU limit. Raise it after 3 samples at 80% or higher, lower it after 6 below 30%. Two-minute cooldown. Set a CPU limit first.' : '仅对当前节点的这个服务生效，重新部署后保留。每 15 秒检查一次 CPU 配额使用率，连续 3 次达到 80% 就提高配额，连续 6 次低于 30% 就降低配额。调整后等待 2 分钟。请先设置 CPU 配额。'}</Typography.Paragraph>
-        <Space wrap>
+        <Space className="limit-fields" wrap>
           <label>{english ? 'Min (m)' : '下限（毫核）'} <InputNumber disabled={pending} min={10} max={63999} precision={0} value={low} onChange={n=>setLow(n ?? 0)} /></label>
           <label>{english ? 'Max (m)' : '上限（毫核）'} <InputNumber disabled={pending} min={11} max={64000} precision={0} value={high} onChange={n=>setHigh(n ?? 0)} /></label>
           <Popconfirm title={english ? 'Adjust CPU limits automatically?' : '允许自动调整 CPU 配额？'} onConfirm={()=>perform('autoscale',{scale:{min_milli:low,max_milli:high}})}>
@@ -162,7 +165,7 @@ export function ContainerWorkspace({ project, item, english }: { project: string
         </Space>}
         {!mounts.length ? <Typography.Text>{pending ? '…' : english ? 'No managed volumes' : '未挂载受管卷'}</Typography.Text> : <>
           <Typography.Text type="secondary">{english ? 'Files up to 256 MiB. Files are cached in this browser for resuming within 30 minutes of interruption. Edit UTF-8 text up to 8 KiB. Use letters, digits, _, . or - in names.' : '单文件上限 256 MiB。浏览器会暂存文件，中断后 30 分钟内可在同一登录会话继续。在线编辑限 8 KiB 的 UTF-8 文本。名称支持英文字母、数字、下划线、点和短横线。'}</Typography.Text>
-          <Select style={{width:'100%'}} disabled={pending} value={mount || undefined} placeholder={english ? 'Mount path' : '选择挂载路径'} options={mounts.map(value=>({value}))} onChange={value=>{if (!value) return;clear();setMount(value);void perform('files',{mount:value})}} />
+          <Select searchable style={{width:'100%'}} disabled={pending} value={mount || undefined} placeholder={english ? 'Mount path' : '选择挂载路径'} options={mounts.map(value=>({value}))} onChange={value=>{if (!value) return;clear();setMount(value);void perform('files',{mount:value})}} />
           {mount && <>
             <Typography.Text code>{[mount,dir].filter(Boolean).join('/')}</Typography.Text>
             <Space wrap>
@@ -171,8 +174,8 @@ export function ContainerWorkspace({ project, item, english }: { project: string
               {directories.map(name=><Button key={name} disabled={pending} onClick={()=>void perform('files',{mount,dir:[dir,name].filter(Boolean).join('/')})}>{name}/</Button>)}
             </Space>
             {truncated && <Alert type="warning" title={english ? 'Partial listing. Enter the file name to access it.' : '只显示部分内容，可输入文件名直接访问。'} />}
-            <Space wrap>{files.map(name=><Button key={name} disabled={pending} onClick={()=>{setFile(name);setText('')}}>{name}</Button>)}</Space>
-            <input type="file" disabled={pending} onChange={event=>{setUpload(event.target.files?.[0]);event.target.value=''}} />
+            <div className="volume-files">{files.map(name=><Button aria-pressed={file===name} key={name} disabled={pending} onClick={()=>{setFile(name);setText('')}}>{name}</Button>)}</div>
+            <input aria-label={english ? 'Choose a local file' : '选择本地文件'} type="file" disabled={pending} onChange={event=>{setUpload(event.target.files?.[0]);event.target.value=''}} />
             {upload && upload.size>maxTransfer && <Alert type="warning" title={english ? 'Maximum file size is 256 MiB' : '文件大小不能超过 256 MiB'}/>}
             {upload && <Popconfirm title={english ? 'Upload and overwrite any existing file?' : '确认上传并覆盖同名文件？'} description={upload.name} onConfirm={()=>perform('upload',{mount,dir,file:upload.name})}>
               <Button disabled={pending || !!checkpoint || upload.size>maxTransfer || !validName(upload.name)}>{english ? 'Upload' : '上传'} {upload.name} ({upload.size} B)</Button>
@@ -183,7 +186,7 @@ export function ContainerWorkspace({ project, item, english }: { project: string
               <Button disabled={pending || !!checkpoint || !validName(file)} onClick={()=>void perform('download',{mount,dir,file})}>{english ? 'Download' : '下载'}</Button>
             </Space>
           </>}
-          <Input.TextArea rows={10} disabled={pending || !mount} value={text} onChange={e=>setText(e.target.value)} />
+          <Input.TextArea aria-label={english ? 'File contents' : '文件内容'} spellCheck={false} className="code-editor" rows={10} disabled={pending || !mount} value={text} onChange={e=>setText(e.target.value)} />
           <Space>
             <Button disabled={pending || !validName(file) || !mount} onClick={()=>void perform('read',{mount,dir,file})}>{english ? 'Read file' : '读取文件'}</Button>
             <Popconfirm title={english ? 'Write this file? Existing contents will be replaced.' : '确认写入？同名文件的内容将被覆盖。'} description={[mount,dir,file].filter(Boolean).join('/')} onConfirm={()=>perform('write',{mount,dir,file,text})}>

@@ -1,11 +1,18 @@
-import { Button, Card, Checkbox, Select, Form, Input, Space, Tag, Typography } from 'antd'
+import { App, Button, Card, Checkbox, Form, Input, Space, Tag, Typography } from 'antd'
+import { Select } from '../../shared/ui/Select'
 import { GripVertical, ArrowDown, ArrowUp, GitBranch, Package, Plus, Rocket, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { pipelineDefaults, pipelineTemplates } from '../templates/pipelines'
 import type { BuildForm } from './delivery'
 
 const stage = /^(?!scratch$|context$)[a-z][a-z0-9_-]{0,62}$/
 
 export function PipelineEditor({ english }: { english: boolean }) {
   const form = Form.useFormInstance<BuildForm>()
+  const { modal } = App.useApp()
+  const [templateId, setTemplateId] = useState<string>()
+  const templates = pipelineTemplates(english)
+  const selected = templates.find(item => item.id === templateId)
   const rows = Form.useWatch('checks', form) ?? []
   const checks = rows.map(row => row.name)
   const approval = Form.useWatch('approval', form)
@@ -16,6 +23,26 @@ export function PipelineEditor({ english }: { english: boolean }) {
   const duplicate = english ? 'Stage names must be unique.' : '阶段名称不能重复。'
   return <Card size="small" title={english ? 'Pipeline editor' : '流水线编排'} style={{ marginBottom: 20 }}>
     <Space orientation="vertical" style={{ width: '100%' }}>
+      <div className="pipeline-presets">
+        <Select searchable aria-label={english ? 'Pipeline template' : '流水线模板'} allowClear
+          placeholder={english ? 'Choose a pipeline template' : '选择流水线模板'} value={templateId} onChange={setTemplateId}
+          options={templates.map(item => ({ value: item.id, label: item.name }))} />
+        <Button disabled={!selected} onClick={() => {
+          if (!selected) return
+          const apply = () => {
+            form.setFieldsValue(pipelineDefaults(selected, approval))
+            setTemplateId(undefined)
+          }
+          if (!rows.length) return apply()
+          modal.confirm({
+            title: english ? 'Replace current checks?' : '替换当前检查阶段？',
+            content: english ? 'This replaces check rules and concurrency. Existing approval requirements and deployment targets are kept.' : '将替换检查规则和并发上限，保留已开启的审批和部署目标。',
+            okText: english ? 'Replace' : '确认替换',
+            onOk: apply,
+          })
+        }}>{english ? 'Apply template' : '应用模板'}</Button>
+        {selected && <Typography.Text type="secondary">{selected.description}</Typography.Text>}
+      </div>
       <Form.Item name="approval" valuePropName="checked" style={{marginBottom:0}}>
         <Checkbox>{english ? 'Require approval by a maintainer or owner before checkout' : '拉取代码前需要维护者或所有者审批'}</Checkbox>
       </Form.Item>
@@ -58,7 +85,7 @@ export function PipelineEditor({ english }: { english: boolean }) {
               const index = e.dataTransfer.getData('application/x-owndock-stage')
               if (/^[0-7]$/.test(index) && Number(index) < fields.length) move(Number(index), name)
             }} className="stage-row">
-            <Space wrap align="baseline">
+            <Space className="stage-controls" wrap align="baseline">
               <GripVertical size={15} /><Tag color="blue">{english ? 'Check' : '检查'} {name + 1}</Tag>
               <Form.Item name={[name,"name"]} style={{ marginBottom: 0 }} rules={[{ required: true, pattern: stage, message: english ? 'Enter a lowercase Dockerfile stage name.' : '请填写小写的 Dockerfile 阶段名。' }]}>
                 <Input placeholder="test" aria-label={(english ? 'Check stage ' : '检查阶段 ') + String(name + 1)} />

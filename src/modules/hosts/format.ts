@@ -37,7 +37,8 @@ export function inventoryConnections(item: RuntimeInventoryState, english: boole
 
 export function matchesInventory(item: RuntimeInventoryState, query: string, english: boolean) {
   const term = query.trim().toLowerCase()
-  return !term || [item.name, item.runtime_target_name, inventoryDetail(item, english),
-    ...inventoryConnections(item, english), ...item.image?.repo_tags ?? [],
+  return !term || [item.name, item.runtime_id, item.container?.image_digest, item.image?.architecture, item.image?.os, item.volume?.scope, item.runtime_target_name, inventoryDetail(item, english),
+    ...inventoryConnections(item, english), ...item.image?.repo_tags ?? [], ...item.image?.repo_digests ?? [],
+    ...item.network?.ipam?.flatMap(ip => [ip.subnet, ip.gateway]) ?? [],
   ].some(value => value?.toLowerCase().includes(term))
 }

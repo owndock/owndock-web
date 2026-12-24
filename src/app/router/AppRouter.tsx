@@ -1,9 +1,7 @@
-import { workspaceBase } from '../../shared/config/workspace'
 import { Button, Result, Spin } from 'antd'
 import { useTranslation } from 'react-i18next'
 import { createBrowserRouter, Navigate, RouterProvider, useRouteError } from 'react-router-dom'
 
-import { AppShell } from '../shell/AppShell'
 import { RequireAuth } from '../../modules/identity/RequireAuth'
 
 function RouteErrorPage() {
@@ -16,7 +14,7 @@ function RouteErrorPage() {
       status="500"
       title={t('common.pageLoadFailed')}
       subTitle={detail}
-      extra={<Button onClick={() => window.location.assign(workspaceBase + '/')}>{t('common.returnToConsole')}</Button>}
+      extra={<Button onClick={() => window.location.assign('/')}>{t('common.returnToConsole')}</Button>}
     />
   )
 }
@@ -64,7 +62,11 @@ const router = createBrowserRouter([
     errorElement: <RouteErrorPage />,
     children: [
       {
-        element: <AppShell />,
+        lazy: async () => {
+          const { AppShell } = await import('../shell/AppShell')
+          return { Component: AppShell }
+        },
+        HydrateFallback: RouteLoadingPage,
         children: [
           { index: true, element: <Navigate to="/overview" replace /> },
           {
@@ -312,7 +314,7 @@ const router = createBrowserRouter([
     ],
   },
   { path: '*', element: <Navigate to="/" replace /> },
-], { basename: workspaceBase || '/' })
+])
 
 export function AppRouter() {
   return <RouterProvider router={router} />

@@ -28,7 +28,7 @@ async function loginAs(page: Page, loginEmail: string, loginPassword: string) {
 
 test('opens one built-in Template detail and the real terminal policy settings', async ({ page }) => {
   await login(page)
-  await page.getByRole('menuitem', { name: '模板库', exact: true }).click()
+  await page.getByRole('menuitem', { name: '模板管理', exact: true }).click()
   await expect(page).toHaveURL(/\/templates$/)
   const templates = page.locator('.template-card')
   await expect(templates.first()).toBeVisible()
@@ -45,7 +45,7 @@ test('opens one built-in Template detail and the real terminal policy settings',
 test('enforces Viewer mutation boundaries in the browser', async ({ page }) => {
   test.skip(!viewerEmail || !viewerPassword, 'OWNDOCK_E2E_VIEWER_EMAIL and OWNDOCK_E2E_VIEWER_PASSWORD are required for role-boundary evidence')
   await loginAs(page, viewerEmail ?? '', viewerPassword ?? '')
-  await page.getByRole('menuitem', { name: '项目' }).click()
+  await page.getByRole('menuitem', { name: '项目', exact: true }).click()
   await expect(page.getByRole('button', { name: '创建项目', exact: true })).toHaveCount(0)
   await page.goto('/settings')
   await expect(page.getByText('只有组织 Owner 可以查看或修改主机终端策略。', { exact: true })).toBeVisible()
@@ -69,7 +69,7 @@ test('creates a Project and loads its real overview resources', async ({ page })
 
   await login(page)
   await expect(page.getByRole('heading', { name: '交付总览' })).toBeVisible()
-  await page.getByRole('menuitem', { name: '项目' }).click()
+  await page.getByRole('menuitem', { name: '项目', exact: true }).click()
   await expect(page).toHaveURL(/\/projects$/)
   await page.getByRole('button', { name: '创建项目', exact: true }).click()
   const dialog = page.getByRole('dialog')
@@ -91,7 +91,7 @@ test('clears a bearer session after server-side revocation', async ({ page, requ
   })
   expect(accessToken).not.toBe('')
 
-  const response = await request.post('http://127.0.0.1:8000/api/v1/auth/logout', {
+  const response = await request.post('/api/v1/auth/logout', {
     headers: { Authorization: `Bearer ${accessToken}` },
   })
   expect(response.status()).toBe(204)
@@ -106,6 +106,7 @@ test('opens a managed host detail from the organization host list', async ({ pag
   await page.getByRole('menuitem', { name: '主机', exact: true }).click()
   await expect(page).toHaveURL(/\/managed-hosts$/)
   const rows = page.locator('.ant-table-tbody tr.ant-table-row')
+  await expect(rows.first().or(page.locator('main .empty-card')).first()).toBeVisible()
   test.skip(await rows.count() === 0, 'No managed host is registered in this installation')
   const name = ((await rows.first().locator('.host-name-cell strong').textContent()) ?? '').trim()
   await rows.first().click()
@@ -113,7 +114,7 @@ test('opens a managed host detail from the organization host list', async ({ pag
   await expect(page).toHaveURL(/\/managed-hosts\/[^/]+$/)
   await expect(page.getByRole('heading', { name })).toBeVisible()
   await expect(page.getByText('连接与身份', { exact: true })).toBeVisible()
-  await expect(page.getByText('运行资源', { exact: true })).toBeVisible()
+  await expect(page.locator('.host-inventory').getByText('运行资源', { exact: true })).toBeVisible()
 })
 
 test('drills from platform monitoring into one service', async ({ page }) => {
@@ -122,33 +123,34 @@ test('drills from platform monitoring into one service', async ({ page }) => {
   await expect(page).toHaveURL(/\/monitoring$/)
   await expect(page.getByRole('heading', { name: '监控' })).toBeVisible()
   const rows = page.locator('.service-observability .ant-table-tbody tr.ant-table-row')
+  await expect(rows.first().or(page.getByText('暂无服务指标', { exact: true })).first()).toBeVisible()
   test.skip(await rows.count() === 0, 'No service metrics exist in the selected monitoring window')
   const serviceName = ((await rows.first().locator('td').first().textContent()) ?? '').trim()
   await rows.first().click()
 
   await expect(page).toHaveURL(/\/monitoring\/services\/[^/?]+/)
   await expect(page.getByRole('heading', { name: serviceName })).toBeVisible()
-  await expect(page.getByText('实例与资源', { exact: true })).toBeVisible()
+  await expect(page.getByText('运行实例与资源', { exact: true })).toBeVisible()
 })
 
 test('opens the real logs, alerts, and constrained terminal surfaces', async ({ page }) => {
   await login(page)
   await page.getByRole('menuitem', { name: '日志', exact: true }).click()
   await expect(page.getByRole('heading', { name: '日志', exact: true })).toBeVisible()
-  await expect(page.getByText('有界筛选')).toBeVisible()
+  await expect(page.getByText('每页最多 100 条')).toBeVisible()
 
   await page.getByRole('menuitem', { name: '链路追踪', exact: true }).click()
   await expect(page.getByRole('heading', { name: '链路追踪', exact: true })).toBeVisible()
   await expect(page.getByText('最长 24 小时', { exact: false })).toBeVisible()
 
-  await page.getByRole('menuitem', { name: '告警', exact: true }).click()
+  await page.getByRole('menuitem', { name: '告警中心', exact: true }).click()
   await expect(page.getByRole('heading', { name: '告警中心', exact: true })).toBeVisible()
   await expect(page.getByRole('tab', { name: '告警规则', exact: true })).toBeVisible()
   await expect(page.getByRole('tab', { name: '维护窗口', exact: true })).toBeVisible()
 
   await page.goto('/terminal')
-  await expect(page.getByRole('heading', { name: '受限终端', exact: true })).toBeVisible()
-  await expect(page.getByText('OwnDock 不持久化终端字节', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '在线终端', exact: true })).toBeVisible()
+  await expect(page.getByText('OwnDock 不保存终端输入和输出', { exact: true })).toBeVisible()
 })
 
 test('switches the interface language and preserves it across reloads', async ({ page }) => {

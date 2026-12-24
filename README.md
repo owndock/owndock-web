@@ -72,4 +72,4 @@ flowchart LR
 
 </details>
 
-[Web development](docs/development.md) · [API contract](contracts/README.md) · [Testing](docs/DELIVERY_ACCEPTANCE.md)
+[Web development](docs/development.md) · [Design system](DESIGN.md) · [API contract](contracts/README.md) · [Testing](docs/DELIVERY_ACCEPTANCE.md)

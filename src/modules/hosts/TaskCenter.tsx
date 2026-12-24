@@ -1,6 +1,8 @@
+import { admissionLabels } from './DisasterRecovery'
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Alert, Button, Card, Drawer, Input, Popconfirm, Select, Space, Table, Tag, Timeline, Typography } from 'antd'
+import { Alert, Button, Card, Drawer, Input, Popconfirm, Space, Table, Tag, Timeline, Typography } from 'antd'
+import { Select } from '../../shared/ui/Select'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { apiClient } from '../../shared/api/client'
@@ -21,7 +23,7 @@ function downloadRows(kind: string, rows: unknown[]) {
 }
 
 const active = ['running', 'queued', 'validating', 'prepared', 'stopped', 'copying', 'verified', 'starting']
-const problems = ['failed', 'interrupted', 'needs_review', 'degraded', 'reverted']
+const problems = [...Object.keys(admissionLabels(false)),'failed', 'interrupted', 'needs_review', 'degraded', 'reverted']
 const group = (state: string) => active.includes(state) ? 'active' : problems.includes(state) ? 'attention' : 'done'
 
 export function TaskCenter() {
@@ -61,12 +63,13 @@ export function TaskCenter() {
     },
     onSettled: () => query.refetch(),
   })
-  const names: Record<string,string> = english ? { configure:'Change policy', backup: 'Backup', restore: 'Restore check', migrate: 'Migration', placement: 'Replica scheduling', traffic: 'Traffic weights' } : { configure:'修改策略', backup: '备份', restore: '恢复验证', migrate: '服务迁移', placement: '副本调度', traffic: '流量调度' }
+  const names: Record<string,string> = english ? { db_start:'Start recovery',db_stop:'Stop recovery',db_delete:'Delete recovery',db_replay:'Point-in-time recovery',db_plan:'Backup plan', db_backup:'Database backup', db_restore:'Database restore check', configure:'Change policy', backup: 'Backup', restore: 'Restore check', migrate: 'Migration', placement: 'Replica scheduling', traffic: 'Traffic weights' } : { db_start:'启动恢复实例',db_stop:'停止恢复实例',db_delete:'删除恢复实例',db_replay:'时间点恢复',db_plan:'备份计划', db_backup:'业务库备份', db_restore:'业务库恢复验证', configure:'修改策略', backup: '备份', restore: '恢复验证', migrate: '服务迁移', placement: '副本调度', traffic: '流量调度' }
   const labels: Record<string,string> = english ? { ok:'Succeeded', active:'Migrated', needs_review:'Review required', reverted:'Source restarted', verified:'Verified', stopped:'Source stopped' } : { cancelled:'已取消', ok:'成功', active:'迁移成功', running:'执行中', queued:'排队中', failed:'失败', interrupted:'已中断', needs_review:'需人工检查', reverted:'已恢复源服务', expired:'已过期', degraded:'部分不可用', validating:'检查中', prepared:'准备完成', stopped:'源服务已停止', copying:'复制中', verified:'校验通过', starting:'启动中' }
+  Object.assign(labels,admissionLabels(english))
   if (user?.role !== 'owner' || query.isError) return <Alert type="warning" title={english ? 'Access denied or worker unavailable' : '无权限或任务服务不可用'} />
   if (!query.data) return <Card loading />
   const archive = query.data.archive
-  const rows = query.data.tasks ?? []
+  const rows = (query.data.tasks ?? []).filter(t=>!t.kind.startsWith('drill_'))
   const history = (query.data.history ?? []).map(event => {
     const member = members.data?.find(m => m.id === event.actor)
     const actorName = member?.display_name || member?.email || (english ? 'Unknown member' : '未知成员')
@@ -78,7 +81,7 @@ export function TaskCenter() {
   const task = rows.find(t => t.id === selected)
   const steps = query.data.migrations?.find(m => m.id === task?.id)?.steps ?? []
   const stale = query.dataUpdatedAt / 1000 - query.data.updated > 90
-  const busy = stale || retry.isPending || rows.some(t => ['backup','restore'].includes(t.kind) && active.includes(t.state))
+  const busy = stale || retry.isPending || rows.some(t => ['backup','restore','db_backup','db_restore'].includes(t.kind) && active.includes(t.state))
   const filters = [
     ['all', english ? 'All' : '全部'], ['active', english ? 'In progress' : '进行中'],
     ['attention', english ? 'Needs attention' : '需关注'], ['done', english ? 'Finished' : '已结束'],
@@ -100,13 +103,17 @@ export function TaskCenter() {
       <Link to="/ops-center">{english ? 'Manage operations' : '管理备份与调度'}</Link></Space></header>
     {stale && <Alert type="warning" title={english ? 'Worker offline. Showing last known state.' : '任务服务离线，当前显示上次状态。'} />}
     <Card>
+      <div className="task-filters">
+      <div className="control-row task-actions">
+      <Space wrap className="task-status">{filters.map(([value,label]) => <Button key={value} type={filter === value ? 'primary' : 'default'} onClick={() => setFilter(value ?? 'all')}>{label} · {value === 'all' ? rows.length : rows.filter(t => group(t.state) === value).length}</Button>)}</Space>
       <Button disabled={!data.length} onClick={() => downloadRows('tasks',data.map(row => ({...row,steps:query.data?.migrations?.find(m => m.id === row.id)?.steps})))}>{english ? 'Export filtered tasks' : '导出筛选任务'}</Button>
-      <Space wrap>{filters.map(([value,label]) => <Button key={value} type={filter === value ? 'primary' : 'default'} onClick={() => setFilter(value ?? 'all')}>{label} · {value === 'all' ? rows.length : rows.filter(t => group(t.state) === value).length}</Button>)}</Space>
+      </div>
       <Typography.Paragraph type="secondary">{english ? 'Recent backups, restore checks and migrations, plus the latest scheduling changes. Refreshes every 5 seconds.' : '显示近期备份、恢复验证和迁移记录，以及各服务最近一次调度设置。每 5 秒刷新。'}</Typography.Paragraph>
       <Space wrap>
         <Select style={{width:160}} value={kind} onChange={setKind} options={[{ value:'all',label:english ? 'All types' : '全部类型' }, ...Object.entries(names).map(([value,label]) => ({value,label}))]} />
         <Input.Search allowClear value={term} onChange={e => setTerm(e.target.value)} placeholder={english ? 'Service, task or snapshot' : '搜索服务、任务或快照'} />
       </Space>
+      </div>
       <Table rowKey="id" dataSource={data} scroll={{x:800}} pagination={{pageSize:10,showSizeChanger:false}} columns={[
         {title:english ? 'Task' : '任务', render:(_,t) => <Button type="link" onClick={() => {retry.reset(); cancel.reset(); select(t.id)}}>{names[t.kind]}</Button>},
         {title:english ? 'Service / trigger' : '服务或触发方式', render:(_,t) => target(t)},

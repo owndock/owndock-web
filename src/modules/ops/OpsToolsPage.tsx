@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Descriptions, Drawer, Empty, Select, Skeleton, Space, Table, Tag, Typography } from 'antd'
+import { Alert, App, Button, Card, Descriptions, Drawer, Empty, Skeleton, Space, Table, Tag, Typography } from 'antd'
+import { Select } from '../../shared/ui/Select'
 import { ArrowRight, BellRing, Boxes, Cable, Container, Globe2, Image, Network, RefreshCw, Route, ShieldCheck, TerminalSquare, Workflow } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -18,9 +19,7 @@ import type { DiagnosticJob } from './api'
 import { diagnosticJobQuery, diagnosticJobsQuery, diagnosticKeys } from './queries'
 import { probeRuntimeTarget } from '../projects/api'
 import { useProjectAccess } from '../projects/access'
-import { applicationsQuery, artifactsQuery, environmentsQuery, projectKeys, projectsQuery, routesQuery, targetsQuery } from '../projects/queries'
-
-type CapabilityState = 'live' | 'backend'
+import { applicationsQuery, artifactsQuery, environmentsQuery, projectKeys, routesQuery, targetsQuery } from '../projects/queries'
 
 interface Capability {
   icon: ReactNode
@@ -28,33 +27,27 @@ interface Capability {
   titleEn: string
   bodyZh: string
   bodyEn: string
-  state: CapabilityState
   path?: string
   anchor?: 'target' | 'image' | 'diagnostic' | 'history'
 }
 
 const capabilities: Capability[] = [
-  { icon: <Boxes />, titleZh: '运行时资产', titleEn: 'Runtime inventory', bodyZh: '查看主机上的容器、镜像、网络和存储卷。', bodyEn: 'View containers, images, networks, and volumes on each host.', state: 'live', path: '/managed-hosts' },
-  { icon: <Workflow />, titleZh: '受控任务', titleEn: 'Controlled tasks', bodyZh: '创建、取消、重试或回滚已登记的交付任务。', bodyEn: 'Create, cancel, retry, or roll back registered delivery tasks.', state: 'live', path: '/cicd' },
-  { icon: <TerminalSquare />, titleZh: '受限终端', titleEn: 'Constrained terminal', bodyZh: '安全连接已登记的主机或容器。', bodyEn: 'Securely connect to a registered host or container.', state: 'live', path: '/terminal' },
-  { icon: <Cable />, titleZh: '运行目标探测', titleEn: 'Runtime target probe', bodyZh: '检查运行目标能否正常连接。', bodyEn: 'Check whether a runtime target can be reached.', state: 'live', anchor: 'target' },
-  { icon: <Image />, titleZh: '镜像检查', titleEn: 'Image inspection', bodyZh: '按不可变摘要查看漏洞、签名和构建证据。', bodyEn: 'Inspect vulnerabilities, signatures, and build evidence for an immutable digest.', state: 'live', anchor: 'image' },
-  { icon: <Network />, titleZh: '网络诊断', titleEn: 'Network diagnostics', bodyZh: '检查应用地址的 DNS、TCP、TLS 和 HTTP。', bodyEn: 'Check DNS, TCP, TLS, and HTTP for an application address.', state: 'live', anchor: 'diagnostic' },
-  { icon: <Route />, titleZh: '路由状态', titleEn: 'Route status', bodyZh: '查看应用地址和当前可用状态。', bodyEn: 'View application addresses and their current status.', state: 'live', path: '/monitoring' },
-  { icon: <Globe2 />, titleZh: '诊断历史', titleEn: 'Diagnostic history', bodyZh: '查看最近 30 天的诊断结果。', bodyEn: 'View diagnostic results from the last 30 days.', state: 'live', anchor: 'history' },
-  { icon: <Container />, titleZh: '容器检查', titleEn: 'Container inspection', bodyZh: '查看容器、部署、指标和日志。', bodyEn: 'View containers, deployments, metrics, and logs.', state: 'live', path: '/monitoring' },
-  { icon: <BellRing />, titleZh: '告警处置', titleEn: 'Alert response', bodyZh: '确认、指派、静默或恢复告警事件。', bodyEn: 'Acknowledge, assign, silence, or resolve alert incidents.', state: 'live', path: '/alerts' },
+  { icon: <Boxes />, titleZh: '主机资源', titleEn: 'Runtime inventory', bodyZh: '查看主机上的容器、镜像、网络和存储卷。', bodyEn: 'View containers, images, networks, and volumes on each host.', path: '/managed-hosts' },
+  { icon: <Workflow />, titleZh: '构建与部署', titleEn: 'Builds and deployments', bodyZh: '创建、取消、重试或回滚已登记的交付任务。', bodyEn: 'Create, cancel, retry, or roll back registered delivery tasks.', path: '/cicd' },
+  { icon: <TerminalSquare />, titleZh: '在线终端', titleEn: 'Terminal', bodyZh: '安全连接已登记的主机或容器。', bodyEn: 'Securely connect to a registered host or container.', path: '/terminal' },
+  { icon: <Cable />, titleZh: '运行目标探测', titleEn: 'Runtime target probe', bodyZh: '检查运行目标能否正常连接。', bodyEn: 'Check whether a runtime target can be reached.', anchor: 'target' },
+  { icon: <Image />, titleZh: '镜像检查', titleEn: 'Image inspection', bodyZh: '按镜像摘要查看漏洞、签名和构建记录。', bodyEn: 'Inspect vulnerabilities, signatures, and build evidence for an immutable digest.', anchor: 'image' },
+  { icon: <Network />, titleZh: '网络诊断', titleEn: 'Network diagnostics', bodyZh: '检查应用地址的 DNS、TCP、TLS 和 HTTP。', bodyEn: 'Check DNS, TCP, TLS, and HTTP for an application address.', anchor: 'diagnostic' },
+  { icon: <Route />, titleZh: '路由状态', titleEn: 'Route status', bodyZh: '查看应用地址和当前可用状态。', bodyEn: 'View application addresses and their current status.', path: '/monitoring' },
+  { icon: <Globe2 />, titleZh: '诊断历史', titleEn: 'Diagnostic history', bodyZh: '查看最近 30 天的诊断结果。', bodyEn: 'View diagnostic results from the last 30 days.', anchor: 'history' },
+  { icon: <Container />, titleZh: '容器检查', titleEn: 'Container inspection', bodyZh: '查看容器、部署、指标和日志。', bodyEn: 'View containers, deployments, metrics, and logs.', path: '/monitoring' },
+  { icon: <BellRing />, titleZh: '告警处置', titleEn: 'Alert response', bodyZh: '确认、指派、静默或恢复告警事件。', bodyEn: 'Acknowledge, assign, silence, or resolve alert incidents.', path: '/alerts' },
 ]
-
-const stateLabels: Record<CapabilityState, { zh: string; en: string; color: string }> = {
-  live: { zh: 'WEB 已接入', en: 'LIVE IN WEB', color: 'success' },
-  backend: { zh: 'API 已具备', en: 'API READY', color: 'cyan' },
-}
 
 export function OpsToolsPage() {
   const { user } = useAuth()
   const { message } = App.useApp()
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation()
   const english = i18n.resolvedLanguage === 'en-US'
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -64,7 +57,6 @@ export function OpsToolsPage() {
   const [routeId, setRouteId] = useState<string>()
   const [selectedJobId, setSelectedJobId] = useState<string>()
   const access = useProjectAccess(projectId ?? '')
-  const projects = useQuery(projectsQuery())
   const organizationUsers = useQuery({ ...usersQuery(), enabled: user?.role === 'owner' })
   const managedHosts = useQuery(managedHostsQuery())
   const applications = useQuery({ ...applicationsQuery(projectId ?? ''), enabled: Boolean(projectId) })
@@ -100,19 +92,19 @@ export function OpsToolsPage() {
     <div className="page-stack ops-tools-page">
       <header className="page-heading">
         <div>
-          <p className="page-kicker">{english ? 'Safe operations' : '受限操作'}</p>
-          <Typography.Title>{english ? 'Ops tools' : 'Ops 工具'}</Typography.Title>
-          <Typography.Paragraph type="secondary">{english ? 'Safely inspect and troubleshoot registered resources.' : '安全检查和排查已登记的资源。'}</Typography.Paragraph>
+          <p className="page-kicker">{english ? 'Safe operations' : '安全操作'}</p>
+          <Typography.Title>{t('nav.opsTools')}</Typography.Title>
+          <Typography.Paragraph type="secondary">{english ? 'Check DNS, ports, certificates and HTTP responses. Inspect images and review past results.' : '应用打不开时，检查域名解析、端口、证书和 HTTP 响应。也可以检查镜像并查看诊断历史。'}</Typography.Paragraph>
         </div>
-        <Tag icon={<ShieldCheck size={13} />} color="cyan">{english ? 'No arbitrary shell' : '不允许任意 Shell'}</Tag>
+        <Tag icon={<ShieldCheck size={13} />} color="cyan">{english ? 'Predefined checks only' : '仅支持预设检查'}</Tag>
       </header>
 
-      <DataSourceNotice kind="live">{english ? 'Diagnostics use fixed targets, time limits, permissions, and audit records.' : '诊断仅使用固定目标，并受时限、权限和审计约束。'}</DataSourceNotice>
+      <DataSourceNotice kind="live">{english ? 'Diagnostics use fixed targets, time limits, permissions, and audit records.' : '只能检查已授权的目标。每次诊断都有时间限制，并会记录操作日志。'}</DataSourceNotice>
 
       <Card id="ops-target" className="control-card" title={english ? 'Runtime target connectivity' : '运行目标连通性'}>
-        <Space wrap align="start">
-          <Select showSearch optionFilterProp="label" value={projectId} onChange={(value) => { setProjectId(value); setTargetId(undefined); setArtifactId(undefined); setRouteId(undefined); setSelectedJobId(undefined); probe.reset(); diagnostic.reset() }} placeholder={english ? 'Project' : '项目'} style={{ minWidth: 220 }} loading={projects.isPending} options={(projects.data ?? []).map((project) => ({ value: project.id, label: project.name }))} />
-          <Select showSearch optionFilterProp="label" value={targetId} onChange={(value) => { setTargetId(value); probe.reset() }} placeholder={english ? 'Runtime Target' : '运行目标'} style={{ minWidth: 260 }} disabled={!projectId} loading={targets.isPending} options={(targets.data ?? []).map((target) => ({ value: target.id, label: `${target.name} · ${enumLabel(target.status, english)}` }))} />
+        <Space className="tool-controls" wrap align="start">
+          <Select remote={{ kind: 'projects' }} value={projectId} onChange={(value) => { setProjectId(value); setTargetId(undefined); setArtifactId(undefined); setRouteId(undefined); setSelectedJobId(undefined); probe.reset(); diagnostic.reset() }} placeholder={english ? 'Project' : '项目'} style={{ width: 220, maxWidth: '100%' }}  />
+          <Select remote={{ kind: 'targets', project: projectId }} value={targetId} onChange={(value) => { setTargetId(value); probe.reset() }} placeholder={english ? 'Runtime Target' : '运行目标'} style={{ width: 260, maxWidth: '100%' }} disabled={!projectId} loading={targets.isPending} options={(targets.data ?? []).map((target) => ({ value: target.id, label: `${target.name} · ${enumLabel(target.status, english)}` }))} />
           <Button type="primary" icon={<Cable size={15} />} disabled={!projectId || !targetId || !access.canMaintain || access.isPending} loading={probe.isPending} onClick={() => probe.mutate()} title={!access.canMaintain ? (english ? 'Maintainer permission required' : '需要维护者权限') : undefined}>{english ? 'Run bounded probe' : '执行受限探测'}</Button>
           {projectId && !access.isPending && !access.canMaintain ? <Tag>{english ? 'Maintainer required' : '需要维护者权限'}</Tag> : null}
         </Space>
@@ -121,14 +113,13 @@ export function OpsToolsPage() {
       </Card>
 
       <Card id="ops-image" className="control-card" title={english ? 'Image inspection' : '镜像检查'}>
-        <Space wrap align="start">
+        <Space className="tool-controls" wrap align="start">
           <Select
-            showSearch
-            optionFilterProp="label"
+            remote={{ kind: 'artifacts', project: projectId }}
             value={artifactId}
             onChange={setArtifactId}
             placeholder={english ? 'Immutable image Artifact' : '不可变镜像制品'}
-            style={{ minWidth: 420, maxWidth: '100%' }}
+            style={{ width: 420, maxWidth: '100%' }}
             disabled={!projectId}
             loading={artifacts.isPending}
             options={(artifacts.data ?? []).map((artifact) => ({
@@ -147,8 +138,8 @@ export function OpsToolsPage() {
       </Card>
 
       <Card id="ops-diagnostic" className="control-card" title={english ? 'Application route diagnostics' : '应用路由诊断'}>
-        <Space wrap align="start">
-          <Select showSearch optionFilterProp="label" value={routeId} onChange={(value) => { setRouteId(value); diagnostic.reset() }} placeholder={english ? 'Application Route' : '应用路由'} style={{ minWidth: 320 }} disabled={!projectId} loading={routes.isPending} options={(routes.data ?? []).map((route) => ({ value: route.id, label: `${route.hostname} · ${enumLabel(route.status, english)}` }))} />
+        <Space className="tool-controls" wrap align="start">
+          <Select remote={{ kind: 'routes', project: projectId }} value={routeId} onChange={(value) => { setRouteId(value); diagnostic.reset() }} placeholder={english ? 'Application Route' : '应用路由'} style={{ width: 320, maxWidth: '100%' }} disabled={!projectId} loading={routes.isPending} options={(routes.data ?? []).map((route) => ({ value: route.id, label: `${route.hostname} · ${enumLabel(route.status, english)}` }))} />
           <Button type="primary" icon={<Network size={15} />} disabled={!projectId || !routeId || !access.canDevelop || access.isPending} loading={diagnostic.isPending} onClick={() => diagnostic.mutate()} title={!access.canDevelop ? (english ? 'Developer permission required' : '需要开发者权限') : undefined}>{english ? 'Run DNS → HTTP diagnostic' : '执行 DNS → HTTP 诊断'}</Button>
           {projectId && !access.isPending && !access.canDevelop ? <Tag>{english ? 'Developer required' : '需要开发者权限'}</Tag> : null}
         </Space>
@@ -157,7 +148,7 @@ export function OpsToolsPage() {
       </Card>
 
       <Card id="ops-history" className="control-card" title={english ? 'Recent diagnostic history' : '最近诊断历史'} extra={<Button icon={<RefreshCw size={14} />} disabled={!projectId} loading={jobs.isFetching} onClick={() => void jobs.refetch()}>{english ? 'Refresh' : '刷新'}</Button>}>
-        <Table size="small" loading={jobs.isPending} rowKey="id" dataSource={jobs.data ?? []} pagination={{ pageSize: 8 }} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={projectId ? (english ? 'No diagnostic jobs' : '暂无诊断任务') : (english ? 'Select a Project' : '请选择项目')} /> }} columns={[
+        <Table size="small" scroll={{ x: 600 }} loading={jobs.isPending} rowKey="id" dataSource={jobs.data ?? []} pagination={{ pageSize: 8 }} locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={projectId ? (english ? 'No diagnostic jobs' : '暂无诊断任务') : (english ? 'Select a Project' : '请选择项目')} /> }} columns={[
           { title: english ? 'Route' : '路由', dataIndex: 'hostname' },
           { title: english ? 'Status' : '状态', dataIndex: 'status', render: (value: DiagnosticJob['status']) => <DiagnosticStatus status={value} english={english} /> },
           { title: english ? 'Created' : '创建时间', dataIndex: 'created_at', render: formatAppDateTime },
@@ -165,17 +156,19 @@ export function OpsToolsPage() {
         ]} />
       </Card>
 
-      <section className="ops-tools-grid">
-        {capabilities.map((capability) => {
-          const state = stateLabels[capability.state]
-          return <Card key={capability.titleEn} className={`ops-tool-card ${capability.state}`}>
-            <div className="ops-tool-heading"><span>{capability.icon}</span><Tag color={state.color}>{english ? state.en : state.zh}</Tag></div>
+      {[true, false].map(local => <section key={String(local)}>
+        <Typography.Title level={3}>{local ? (english ? 'Diagnostic shortcuts' : '诊断快捷入口') : (english ? 'Related resources' : '关联资源')}</Typography.Title>
+        <div className="ops-tools-grid">
+        {capabilities.filter(item => Boolean(item.anchor) === local).map((capability) => {
+          return <Card key={capability.titleEn} className="ops-tool-card">
+            <div className="ops-tool-heading"><span className="ops-tool-icon" aria-hidden="true">{capability.icon}</span></div>
             <Typography.Title level={4}>{english ? capability.titleEn : capability.titleZh}</Typography.Title>
             <Typography.Paragraph type="secondary">{english ? capability.bodyEn : capability.bodyZh}</Typography.Paragraph>
             {capability.path ? <Button type="link" onClick={() => void navigate(capability.path!)}>{english ? 'Open resource' : '打开资源'}<ArrowRight size={14} /></Button> : capability.anchor ? <Button type="link" onClick={() => document.getElementById(`ops-${capability.anchor}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{english ? 'Open tool' : '打开工具'}<ArrowRight size={14} /></Button> : null}
           </Card>
         })}
-      </section>
+        </div>
+      </section>)}
 
       <Drawer size={640} open={Boolean(selectedJobId)} onClose={() => setSelectedJobId(undefined)} title={english ? 'Diagnostic evidence' : '诊断证据'} extra={<Button icon={<RefreshCw size={14} />} loading={selectedJob.isFetching} onClick={() => void selectedJob.refetch()}>{english ? 'Refresh' : '刷新'}</Button>}>
         {selectedJob.isPending ? <Skeleton active /> : selectedJob.isError ? <Alert showIcon type="error" title={selectedJob.error.message} /> : selectedJob.data ? <DiagnosticEvidence job={selectedJob.data} english={english} labels={evidenceLabels} actorName={actorLabel(selectedJob.data.created_by, organizationUsers.data, user, english)} /> : null}

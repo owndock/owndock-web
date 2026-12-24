@@ -1,5 +1,7 @@
+import { matchOption } from '../../shared/ui/optionSearch'
 import { useMutation, useInfiniteQuery } from '@tanstack/react-query'
-import { Alert, AutoComplete, App, Button, Checkbox, Form, Input, Modal, Select, Space, Typography } from 'antd'
+import { Alert, AutoComplete, App, Button, Checkbox, Form, Input, Modal, Space, Typography } from 'antd'
+import { Select } from '../../shared/ui/Select'
 import { useState } from 'react'
 import { listTargetResources, changeResource, type ResourceAction, type RuntimeInventoryState, type RuntimeTarget } from './api'
 
@@ -21,7 +23,7 @@ function ResourceName({ id, project, target, kind, english, value, onChange }: {
   return <div>
     <AutoComplete {...(id ? {id} : {})} allowClear value={value ?? ''} onChange={(v: string) => onChange?.(v ?? '')}
       options={names.map(name => ({ value: name }))} placeholder={english ? 'Select or type a name' : '选择或输入名称'}
-      showSearch={{ filterOption: (v, option) => !!option?.value.includes(v) }} />
+      showSearch={{ filterOption: matchOption }} />
     {query.hasNextPage && <Button type="link" onClick={() => void query.fetchNextPage()}>{english ? 'Load more' : '加载更多'}</Button>}
     {target && <Button type="link" size="small" loading={query.isFetching} onClick={() => void query.refetch()}>{english ? 'Refresh inventory' : '刷新资源列表'}</Button>}
     {query.error && <Typography.Text type="danger">{query.error.message}</Typography.Text>}
@@ -33,9 +35,10 @@ export function BindingFields({ english, project, index }: { english: boolean; p
   const target = Form.useWatch((values: { runtime_target_id?: string; automatic_deployments?: {runtime_target_id?: string}[] }) =>
     index === undefined ? values.runtime_target_id : values.automatic_deployments?.[index]?.runtime_target_id, form)
   const prefix = index === undefined ? ['bindings'] : [index, 'bindings']
-  return <details style={{ marginBlockEnd: 18 }}>
-    <summary style={{ cursor: 'pointer' }}>{english ? 'Mount volumes or join networks' : '挂载存储卷或加入网络'}</summary>
+  return <details className="resource-bindings">
+    <summary>{english ? 'Mount volumes or join networks' : '挂载存储卷或加入网络'}</summary>
     <Typography.Paragraph type="secondary">{english ? 'Create resources on the Agent first. Both versions may access the same volume during rollout. Up to 8 volumes and 8 networks.' : '请先在运行目标中创建资源。发布期间新旧版本可能同时访问存储卷。最多 8 个卷和 8 个网络。'}</Typography.Paragraph>
+    <div className="control-row">
     <Form.List name={[...prefix, 'volumes']} rules={[{ validator: (_, rows: {volume?: string; path?: string}[] = []) => {
       if (rows.some((row, i) => rows.slice(0, i).some(prev =>
         (row.volume && prev.volume === row.volume) || (row.path && prev.path &&
@@ -66,6 +69,7 @@ export function BindingFields({ english, project, index }: { english: boolean; p
         <Button disabled={!target || fields.length >= 8} onClick={() => add('')}>{english ? 'Add network' : '添加网络'}</Button>
       </>}
     </Form.List>
+    </div>
   </details>
 }
 
@@ -102,7 +106,7 @@ export function ResourceControl({ project, target, targets, container, english }
         } else operation.mutate(v)
       }}>
         {target ? <Typography.Paragraph>{target.name} {container?.name}</Typography.Paragraph> :
-          <Form.Item name="target" label={english ? 'Runtime target' : '运行目标'} rules={[{ required: true }]}><Select options={(targets ?? []).filter(t => t.connection_mode === 'agent' && t.status === 'ready').map(t => ({ label: t.name, value: t.id }))} /></Form.Item>}
+          <Form.Item name="target" label={english ? 'Runtime target' : '运行目标'} rules={[{ required: true }]}><Select remote={{ kind: 'targets', project: project }} eligibility="readyAgent" options={(targets ?? []).filter(t => t.connection_mode === 'agent' && t.status === 'ready').map(t => ({ label: t.name, value: t.id }))} /></Form.Item>}
         <Form.Item name="action" label={english ? 'Action' : '操作'}><Select onChange={() => form.resetFields(['name'])} options={Object.entries(actions).map(([value, label]) => ({ value, label }))} /></Form.Item>
         <Form.Item name="name" label={english ? 'Resource name' : '资源名称'} rules={[{ required: true }, nameRule(english)]}>{action?.endsWith('_create') ? <Input placeholder="app-data" /> : <ResourceName english={english} project={project} target={target?.id ?? selected ?? ''} kind={action === 'volume_delete' ? 'volume' : 'network'} />}</Form.Item>
         <Space orientation="vertical">

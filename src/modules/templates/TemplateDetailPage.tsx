@@ -1,6 +1,7 @@
 import { PanelTitle } from '../../shared/ui/PanelTitle'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Card, Descriptions, Empty, Select, Skeleton, Tag, Typography } from 'antd'
+import { Button, Card, Descriptions, Empty, Skeleton, Tag, Typography } from 'antd'
+import { Select } from '../../shared/ui/Select'
 import { ArrowLeft, Box, CheckCircle2, CircleSlash2, Cpu, FileCode2, HeartPulse, KeyRound, Network, Rocket, ShieldCheck } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -9,7 +10,7 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import type { AppLocale } from '../../shared/config/i18n'
 import { DataSourceNotice } from '../../shared/ui/DataSourceNotice'
 import { formatBytes, templateText } from './format'
-import { projectsQuery } from '../projects/queries'
+import { projectChoicesQuery } from '../projects/queries'
 import { useProjectAccess } from '../projects/access'
 import { templateQuery } from './queries'
 
@@ -19,7 +20,7 @@ export function TemplateDetailPage() {
   const locale: AppLocale = i18n.resolvedLanguage === 'en-US' ? 'en-US' : 'zh-CN'
   const english = locale === 'en-US'
   const navigate = useNavigate()
-  const projects = useQuery(projectsQuery())
+  const projects = useQuery(projectChoicesQuery())
   const [project, selectProject] = useState('')
   const access = useProjectAccess(project)
   const template = useQuery(templateQuery(templateId))
@@ -28,7 +29,7 @@ export function TemplateDetailPage() {
 
   return (
     <div className="page-stack template-detail-page">
-      <Button className="host-back" type="text" icon={<ArrowLeft size={15} />} onClick={() => void navigate('/templates')}>{english ? 'Back to templates' : '返回模板库'}</Button>
+      <Button className="host-back" type="text" icon={<ArrowLeft size={15} />} onClick={() => void navigate('/templates')}>{english ? 'Back to template management' : '返回模板管理'}</Button>
       <DataSourceNotice kind="live" compact />
 
       {template.isPending ? <Card><Skeleton active /></Card> : template.isError ? (
@@ -43,7 +44,7 @@ export function TemplateDetailPage() {
               <Typography.Paragraph>{templateText(template.data.description, locale)}</Typography.Paragraph>
               <div><Tag color={template.data.source === 'built_in' ? 'success' : 'blue'}>{template.data.source === 'built_in' ? (english ? 'Built-in' : '内置') : (english ? 'Custom' : '自定义')}</Tag><Tag>v{template.data.version}</Tag><Typography.Text code>{template.data.id}</Typography.Text></div>
             </div>
-            <Select aria-label={english ? "Select a project" : "选择项目"} showSearch optionFilterProp="label" style={{ minWidth: 180 }}
+            <Select aria-label={english ? "Select a project" : "选择项目"} remote={{ kind: 'projects' }} style={{ minWidth: 180 }}
               placeholder={english ? 'Select a project' : '选择项目'} value={project || null}
               loading={projects.isPending} onChange={(id: string) => selectProject(id)}
               options={(projects.data ?? []).map(({ id, name }) => ({ value: id, label: name }))} />

@@ -1,6 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 
-import { getManagedHost, listHostRuntimeInventory, listManagedHosts } from './api'
+import { type RuntimeInventoryState, getManagedHost, listHostRuntimeInventory, listManagedHosts } from './api'
 
 export const hostKeys = {
   all: ['managed-hosts'] as const,
@@ -21,7 +21,7 @@ export const managedHostQuery = (managedHostId: string) => queryOptions({
   refetchInterval: 30_000,
 })
 
-export const hostInventoryQuery = (managedHostId: string, enabled: boolean, kind?: 'volume' | 'network' | 'container') => infiniteQueryOptions({
+export const hostInventoryQuery = (managedHostId: string, enabled: boolean, kind?: RuntimeInventoryState['kind']) => infiniteQueryOptions({
   queryKey: kind ? [...hostKeys.inventory(managedHostId), kind] : hostKeys.inventory(managedHostId),
   queryFn: ({ pageParam }) => listHostRuntimeInventory(managedHostId, pageParam, kind),
   initialPageParam: undefined as string | undefined,

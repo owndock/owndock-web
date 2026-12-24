@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test'
 export const hermeticNow = '2026-10-02T08:00:00.000Z'
 
 type HermeticFixtureOptions = {
+  withBuildHistory?: boolean
   onMonitoringQuery?: (search: URLSearchParams) => void
   onServiceOverviewQuery?: (search: URLSearchParams) => void
   onLogQuery?: (search: URLSearchParams) => void
@@ -26,7 +27,7 @@ const application = {
 }
 
 const environment = {
-  id: 'environment-1', project_id: project.id, name: 'Production', stage: 'production', variable_keys: [], created_by: 'user-owner-1', created_at: hermeticNow,
+  id: 'environment-1', application_id: 'application-1', project_id: project.id, name: 'Production', stage: 'production', variable_keys: [], created_by: 'user-owner-1', created_at: hermeticNow,
 }
 
 const runtimeTarget = {
@@ -268,6 +269,7 @@ export async function installAuthenticatedFixtures(page: Page, options: Hermetic
       await route.fulfill({ status: 200, json: { revoked_sessions: 2 }, headers: { 'Cache-Control': 'no-store', 'X-Request-ID': 'hermetic-request' } })
       return
     }
+    if (url.pathname === '/api/v1/terminal-totp') { await route.fulfill({ json: { bound: true } }); return }
     if (url.pathname === '/api/v1/terminal-policy' && request.method() === 'GET') {
       await route.fulfill({ status: 200, json: { scope: 'organization', enabled: true, allowed_roles: ['owner'], environment_stages: [], runtime_target_ids: [], managed_host_ids: [], idle_timeout: '15m', maximum_duration: '1h', maximum_per_user: 2, maximum_per_target: 4, revocation_grace_period: '30s', version: 1, updated_by: 'user-owner-1', updated_at: hermeticNow }, headers: { 'X-Request-ID': 'hermetic-request' } })
       return
@@ -400,7 +402,12 @@ function fixture(path: string, search: URLSearchParams, options: HermeticFixture
   if (path === `/api/v1/projects/${project.id}/repository-credentials`) return { items: [] }
   if (path === `/api/v1/projects/${project.id}/registry-credentials`) return { items: [] }
   if (path === `/api/v1/projects/${project.id}/applications/${application.id}/build-configurations`) return { items: [buildConfiguration] }
-  if (path === `/api/v1/projects/${project.id}/applications/${application.id}/build-configurations/${buildConfiguration.id}`) return buildConfiguration
+  if (path === `/api/v1/projects/${project.id}/applications/${application.id}/build-configurations/${buildConfiguration.id}`) {
+    if (!options.withBuildHistory) return buildConfiguration
+    return { ...buildConfiguration, version: 3, history: [2, 1].map(version => ({
+      ...buildConfiguration, version, name: 'schedule-' + 'qa'.repeat(32), image_repository: 'registry.example.test/' + 'a'.repeat(90),
+    })) }
+  }
   if (path === `/api/v1/projects/${project.id}/builds`) return { items: [] }
   if (path === `/api/v1/projects/${project.id}/environments`) return { items: [environment] }
   if (path === `/api/v1/projects/${project.id}/members`) return { items: [{ project_id: project.id, user_id: 'user-owner-1', email: 'owner@example.test', role: options.projectRole ?? 'maintainer', version: 1, created_at: hermeticNow, updated_at: hermeticNow }] }

@@ -1,4 +1,3 @@
-import { workspaceBase } from '../../shared/config/workspace'
 import { apiClient } from '../../shared/api/client'
 import { createApiError } from '../../shared/api/errors'
 import { getApiLanguage } from '../../shared/config/i18n'
@@ -96,9 +95,9 @@ export async function createRelease(projectId: string, applicationId: string, bo
   return data
 }
 
-export async function listEnvironments(projectId: string) {
+export async function listEnvironments(projectId: string, applicationId?: string) {
   const { data, error, response } = await apiClient.GET('/api/v1/projects/{project_id}/environments', {
-    params: { path: { project_id: projectId } },
+    params: { path: { project_id: projectId }, query: applicationId ? { application_id: applicationId } : {} },
   })
   if (!data) throw createApiError(error, response)
   return data.items
@@ -505,7 +504,7 @@ export async function scheduleArtifactSignatureVerification(projectId: string, a
 
 export async function downloadArtifactEvidence(projectId: string, artifactId: string, evidence: ArtifactEvidence) {
   const session = getSession()
-  const response = await fetch(`${workspaceBase}/api/v1/projects/${encodeURIComponent(projectId)}/artifacts/${encodeURIComponent(artifactId)}/evidence/${encodeURIComponent(evidence.id)}:download`, {
+  const response = await fetch(`/api/v1/projects/${encodeURIComponent(projectId)}/artifacts/${encodeURIComponent(artifactId)}/evidence/${encodeURIComponent(evidence.id)}:download`, {
     headers: { Accept: 'application/json', 'Accept-Language': getApiLanguage(), 'X-Request-ID': crypto.randomUUID(), ...(session ? { Authorization: `Bearer ${session.accessToken}` } : {}) },
     cache: 'no-store', credentials: 'same-origin',
   })

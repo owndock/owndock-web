@@ -1,5 +1,7 @@
 import 'antd/dist/reset.css'
+import './design-system/tokens.css'
 import './styles/global.css'
+import './design-system/console.css'
 
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'

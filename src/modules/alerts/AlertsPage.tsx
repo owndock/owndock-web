@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Card, Empty, Form, Input, InputNumber, Modal, Select, Skeleton, Space, Switch, Table, Tabs, Tag, Typography } from 'antd'
+import { Alert, App, Button, Card, Empty, Form, Input, InputNumber, Modal, Skeleton, Space, Switch, Table, Tabs, Tag, Typography } from 'antd'
+import { Select } from '../../shared/ui/Select'
 import { BadgeCheck, BellRing, ChevronLeft, ChevronRight, Pencil, Plus, Search, Webhook } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -39,7 +40,7 @@ const burnRatePresets = [
 export function AlertsPage() {
   const { message } = App.useApp()
   const { user } = useAuth()
-  const { i18n } = useTranslation()
+  const { t, i18n } = useTranslation()
   const english = i18n.resolvedLanguage === 'en-US'
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -268,7 +269,7 @@ export function AlertsPage() {
 
   return <div className="page-stack alerts-page">
     <header className="page-heading alerts-heading">
-      <div><div className="demo-kicker"><span>{english ? 'Incidents' : '告警事件'}</span>{english ? 'Action required' : '待处理信号'}</div><Typography.Title>{english ? 'Alerts' : '告警中心'}</Typography.Title><Typography.Paragraph type="secondary">{english ? 'View and handle alerts in one place.' : '集中查看和处理告警。'}</Typography.Paragraph></div>
+      <div><div className="demo-kicker"><span>{english ? 'Incidents' : '告警事件'}</span>{english ? 'Action required' : '待处理信号'}</div><Typography.Title>{t('nav.alerts')}</Typography.Title><Typography.Paragraph type="secondary">{english ? 'View and handle alerts in one place.' : '集中查看和处理告警。'}</Typography.Paragraph></div>
       <Space><Button icon={<Webhook size={15} />} disabled={projects.isPending || !projects.data?.length} onClick={openChannel}>{english ? 'Add notification channel' : '添加通知渠道'}</Button><Button type="primary" icon={<Plus size={15} />} disabled={projects.isPending || !projects.data?.length} onClick={openCreate}>{english ? 'Create alert rule' : '创建告警规则'}</Button></Space>
     </header>
     <DataSourceNotice kind="live" />
@@ -340,7 +341,7 @@ export function AlertsPage() {
       <Form form={form} layout="vertical" initialValues={{ enabled: true, severity: 'warning', comparator: 'gte', for: '5m', metric: 'cpu_usage', no_data_state: 'alerting' }} onFinish={(values) => editingRule ? updateRule.mutate({ rule: editingRule, values }) : create.mutate(values)}>
         {create.error instanceof ApiError ? <Alert type="error" showIcon title={create.error.message} /> : null}
         {updateRule.error instanceof ApiError ? <Alert type="error" showIcon title={updateRule.error.message} /> : null}
-        <Form.Item name="project_id" label="Project" rules={[{ required: true }]}><ProjectSelect projects={projects.data ?? []} english={english} onChange={() => form.resetFields(['application_id', 'environment_id', 'runtime_target_id', 'slo_id'])} {...(editingRule ? { disabled: true } : {})} /></Form.Item>
+        <Form.Item name="project_id" label={english ? 'Project' : '项目'} rules={[{ required: true }]}><ProjectSelect projects={projects.data ?? []} english={english} onChange={() => form.resetFields(['application_id', 'environment_id', 'runtime_target_id', 'slo_id'])} {...(editingRule ? { disabled: true } : {})} /></Form.Item>
         <Form.Item name="name" label={english ? 'Name' : '名称'} rules={[{ required: true, max: 120 }]}><Input autoFocus /></Form.Item>
         <Form.Item name="description" label={english ? 'Description' : '说明'} rules={[{ max: 1000 }]}><Input.TextArea rows={2} /></Form.Item>
         <Space align="start" wrap>
@@ -355,7 +356,7 @@ export function AlertsPage() {
         </Space>
         {selectedMetric === 'slo_burn_rate' ? <>
           <Alert type="info" showIcon title={english ? 'Both windows must exceed the threshold before an incident opens.' : '短窗口和长窗口必须同时超过阈值，才会打开告警事件。'} />
-          <Form.Item name="slo_id" label={english ? 'Service objective' : '服务目标'} rules={[{ required: true }]}><Select showSearch optionFilterProp="label" loading={ruleObjectives.isPending} placeholder={english ? 'Select a service objective' : '选择服务目标'} options={(ruleObjectives.data ?? []).map((item) => ({ value: item.id, disabled: !item.enabled, label: `${item.name} · ${item.indicator === 'latency' ? (english ? `${item.latency_threshold_ms}ms latency` : `${item.latency_threshold_ms}ms 延迟`) : (english ? 'availability' : '可用性')} · ${item.objective_percent}% · ${item.window}${item.enabled ? '' : (english ? ' · disabled' : ' · 已停用')}` }))} /></Form.Item>
+          <Form.Item name="slo_id" label={english ? 'Service objective' : '服务目标'} rules={[{ required: true }]}><Select remote={{ kind: 'objectives', project: ruleProjectId }} loading={ruleObjectives.isPending} placeholder={english ? 'Select a service objective' : '选择服务目标'} options={(ruleObjectives.data ?? []).map((item) => ({ value: item.id, disabled: !item.enabled, label: `${item.name} · ${item.indicator === 'latency' ? (english ? `${item.latency_threshold_ms}ms latency` : `${item.latency_threshold_ms}ms 延迟`) : (english ? 'availability' : '可用性')} · ${item.objective_percent}% · ${item.window}${item.enabled ? '' : (english ? ' · disabled' : ' · 已停用')}` }))} /></Form.Item>
           <Space align="start" wrap>
             <Form.Item label={english ? 'Detection speed' : '检测速度'} required><Select style={{ width: 270 }} value={`${selectedShortWindow ?? ''}|${selectedLongWindow ?? ''}`} options={burnRatePresets.map((preset) => ({ value: preset.value, label: burnPresetLabel(preset, english) }))} onChange={(value) => {
               const preset = burnRatePresets.find((item) => item.value === value)
@@ -373,11 +374,11 @@ export function AlertsPage() {
         {selectedMetric !== 'slo_burn_rate' && (ruleApplications.isError || ruleEnvironments.isError || ruleTargets.isError) ? <Alert type="warning" showIcon title={english ? 'Some authorized scope options could not be loaded.' : '部分授权作用域选项加载失败。'} /> : null}
         {ruleProjectId && !ruleAccess.isPending && !ruleAccess.canMaintain ? <Alert type="warning" showIcon title={english ? 'Project Maintainer permission is required to manage alert rules.' : '管理告警规则需要项目维护者权限。'} /> : null}
         {selectedMetric !== 'slo_burn_rate' ? <>
-          <Form.Item name="application_id" label={english ? 'Application scope' : '应用作用域'}><Select allowClear showSearch optionFilterProp="label" loading={ruleApplications.isPending && Boolean(ruleProjectId)} disabled={!ruleProjectId} placeholder={english ? 'All Applications' : '全部应用'} options={resourceOptions(ruleApplications.data, selectedApplicationId, (item) => item.name, english)} /></Form.Item>
-          <Form.Item name="environment_id" label={english ? 'Environment scope' : '环境作用域'}><Select allowClear showSearch optionFilterProp="label" loading={ruleEnvironments.isPending && Boolean(ruleProjectId)} disabled={!ruleProjectId} placeholder={english ? 'All Environments' : '全部环境'} options={resourceOptions(ruleEnvironments.data, selectedEnvironmentId, (item) => `${item.name} · ${enumLabel(item.stage, english)}`, english)} /></Form.Item>
-          <Form.Item name="runtime_target_id" label={english ? 'Runtime Target scope' : '运行目标作用域'}><Select allowClear showSearch optionFilterProp="label" loading={ruleTargets.isPending && Boolean(ruleProjectId)} disabled={!ruleProjectId} placeholder={english ? 'All Runtime Targets' : '全部运行目标'} options={resourceOptions(ruleTargets.data, selectedRuntimeTargetId, (item) => `${item.name} · ${enumLabel(item.status, english)}`, english)} /></Form.Item>
+          <Form.Item name="application_id" label={english ? 'Application scope' : '应用作用域'}><Select allowClear remote={{ kind: 'applications', project: ruleProjectId }} loading={ruleApplications.isPending && Boolean(ruleProjectId)} disabled={!ruleProjectId} placeholder={english ? 'All Applications' : '全部应用'} onChange={() => form.resetFields(['environment_id'])} options={resourceOptions(ruleApplications.data, selectedApplicationId, (item) => item.name, english)} /></Form.Item>
+          <Form.Item name="environment_id" label={english ? 'Environment scope' : '环境作用域'}><Select allowClear remote={{ kind: 'environments', project: ruleProjectId, application: selectedApplicationId }} loading={ruleEnvironments.isPending && Boolean(ruleProjectId)} disabled={!selectedApplicationId} placeholder={english ? 'All Environments' : '全部环境'} options={resourceOptions(ruleEnvironments.data?.filter(e => e.application_id === selectedApplicationId), selectedEnvironmentId, (item) => `${item.name} · ${enumLabel(item.stage, english)}`, english)} /></Form.Item>
+          <Form.Item name="runtime_target_id" label={english ? 'Runtime Target scope' : '运行目标作用域'}><Select allowClear remote={{ kind: 'targets', project: ruleProjectId }} loading={ruleTargets.isPending && Boolean(ruleProjectId)} disabled={!ruleProjectId} placeholder={english ? 'All Runtime Targets' : '全部运行目标'} options={resourceOptions(ruleTargets.data, selectedRuntimeTargetId, (item) => `${item.name} · ${enumLabel(item.status, english)}`, english)} /></Form.Item>
         </> : null}
-        <Form.Item name="runbook_url" label="Runbook URL" rules={[{ type: 'url' }]}><Input /></Form.Item>
+        <Form.Item name="runbook_url" label={english ? 'Runbook URL' : '处置手册地址'} rules={[{ type: 'url' }]}><Input /></Form.Item>
         <Space className="modal-actions"><Button onClick={() => { setCreateOpen(false); setEditingRule(undefined) }}>{english ? 'Cancel' : '取消'}</Button><Button type="primary" htmlType="submit" disabled={!ruleProjectId || ruleAccess.isPending || !ruleAccess.canMaintain} loading={create.isPending || updateRule.isPending} icon={<BellRing size={15} />}>{editingRule ? (english ? 'Save rule' : '保存规则') : (english ? 'Create rule' : '创建规则')}</Button></Space>
       </Form>
     </Modal>
@@ -385,7 +386,7 @@ export function AlertsPage() {
     <Modal title={english ? 'Add notification channel' : '添加通知渠道'} open={channelOpen} footer={null} destroyOnHidden onCancel={() => { setChannelOpen(false); createChannel.reset(); channelForm.resetFields() }}>
       <Form form={channelForm} layout="vertical" initialValues={{ kind: 'webhook', events: ['opened', 'recovered'] }} onFinish={(values) => createChannel.mutate(values)}>
         {createChannel.error instanceof ApiError ? <Alert type="error" showIcon title={createChannel.error.message} /> : null}
-        <Form.Item name="project_id" label="Project" rules={[{ required: true }]}><ProjectSelect projects={projects.data ?? []} english={english} /></Form.Item>
+        <Form.Item name="project_id" label={english ? 'Project' : '项目'} rules={[{ required: true }]}><ProjectSelect projects={projects.data ?? []} english={english} /></Form.Item>
         {channelProjectId && !channelAccess.isPending && !channelAccess.canMaintain ? <Alert type="warning" showIcon title={english ? 'Project Maintainer permission is required to manage notification channels.' : '管理通知渠道需要项目维护者权限。'} /> : null}
         <Form.Item name="name" label={english ? 'Name' : '名称'} rules={[{ required: true, max: 120 }]}><Input autoFocus placeholder={english ? 'Primary incident notifications' : '主要告警通知'} /></Form.Item>
         <Form.Item name="kind" label={english ? 'Type' : '类型'} rules={[{ required: true }]}><Select onChange={(value) => {
@@ -460,7 +461,7 @@ function burnPresetLabel(preset: (typeof burnRatePresets)[number], english: bool
 }
 
 function ProjectSelect({ id, value, projects, english, onChange, disabled }: { id?: string; value?: string | undefined; projects: Array<{ id: string; name: string }>; english: boolean; onChange?: ((value: string | undefined) => void) | undefined; disabled?: boolean }) {
-  return <Select<string> {...(id ? { id } : {})} allowClear showSearch optionFilterProp="label" {...(disabled !== undefined ? { disabled } : {})} {...(value !== undefined ? { value } : {})} {...(onChange ? { onChange } : {})} placeholder={english ? 'All Projects' : '全部项目'} style={{ minWidth: 180 }} options={projects.map((project) => ({ value: project.id, label: project.name }))} />
+  return <Select<string> {...(id ? { id } : {})} allowClear remote={{ kind: 'projects' }} {...(disabled !== undefined ? { disabled } : {})} {...(value !== undefined ? { value } : {})} {...(onChange ? { onChange } : {})} placeholder={english ? 'All Projects' : '全部项目'} style={{ minWidth: 180 }} options={projects.map((project) => ({ value: project.id, label: project.name }))} />
 }
 
 function statusColor(status: string) {

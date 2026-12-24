@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { useSelectedResource } from '../../shared/ui/resourcePages'
 import { useAuth } from '../identity/AuthContext'
 import { apiClient } from '../../shared/api/client'
 import { rankHosts } from './capacity'
@@ -5,7 +7,8 @@ import { dualPlatform } from './platforms'
 import { BindingFields } from './ResourceControl'
 import { StrategyField } from './StrategyField'
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Button, Checkbox, Divider, Form, Input, InputNumber, Select, Space, Typography } from 'antd'
+import { Alert, Button, Checkbox, Divider, Form, Input, InputNumber, Space, Typography } from 'antd'
+import { Select } from '../../shared/ui/Select'
 import { useTranslation } from 'react-i18next'
 import { environmentsQuery, targetsQuery } from './queries'
 import type { BuildForm } from './delivery'
@@ -13,15 +16,50 @@ import type { BuildForm } from './delivery'
 const spec = 'release_runtime_spec'
 const required = [{ required: true }]
 const mib = 1024 ** 2
-export function DeliveryFields({ projectId, canMaintain }: { projectId: string, canMaintain: boolean }) {
+function PairPicker({ project, application, english }: { project: string, application: string, english: boolean }) {
+  const form = Form.useFormInstance<BuildForm>()
+  const [environment, setEnvironment] = useState('')
+  const [first, setFirst] = useState('')
+  const [second, setSecond] = useState('')
+  const source = { kind: 'targets', project } as const
+  const a = useSelectedResource(source, first)
+  const b = useSelectedResource(source, second)
+  const hosts = [a, b].map(({ data: target, isSuccess }) =>
+    isSuccess && target && 'connection_mode' in target && target.connection_mode === 'agent' &&
+      target.status === 'ready' ? target.managed_host_id : undefined)
+  const duplicate = !!hosts[0] && hosts[0] === hosts[1]
+  const failed = [a, b].some((query, i) => query.isError || (query.isSuccess && !hosts[i]))
+  return <Form.Item label={english ? 'Two-node deployment' : '双节点部署'}
+    extra={english ? 'Choose two different hosts in rollout order. Keep the current build platform if both support it.' : '按发布顺序选择两台不同的主机。两台主机架构相同时可保留对应的单架构构建。'}>
+    <Space wrap>
+      <Select<string> remote={{ kind: 'environments', project, application }} eligibility="development"
+        style={{ width: 180 }} placeholder={english ? 'Development environment' : '选择开发环境'}
+        value={environment || null} onChange={setEnvironment} />
+      {[first, second].map((id, index) =>
+        <Select<string> key={index} remote={source} eligibility="readyAgent" style={{ width: 180 }}
+          placeholder={english ? 'Host ' + (index + 1) : '第 ' + (index + 1) + ' 台主机'}
+          value={id || null} onChange={index ? setSecond : setFirst} />)}
+      <Button disabled={!environment || !hosts.every(Boolean) || duplicate || failed}
+        onClick={() => form.setFieldValue('automatic_deployments', [first, second].map(runtime_target_id => ({
+          environment_id: environment, runtime_target_id,
+        })))}>
+        {english ? 'Add both targets' : '添加双节点'}
+      </Button>
+    </Space>
+    {duplicate && <Alert type="warning" title={english ? 'Choose different hosts.' : '请选择两台不同的主机。'} />}
+    {failed && <Alert type="error" title={english ? 'Could not verify the targets. Check their connections.' : '无法确认主机状态，请检查连接。'} />}
+  </Form.Item>
+}
+
+export function DeliveryFields({ applicationId, projectId, canMaintain, open }: { applicationId: string, projectId: string, canMaintain: boolean, open: boolean }) {
   const { i18n } = useTranslation()
   const english = i18n.resolvedLanguage === 'en-US'
   const form = Form.useFormInstance<BuildForm>()
   const autoRelease = Form.useWatch('auto_create_release', form)
   const check = Form.useWatch('checkHealth', form)
-  const environments = useQuery({ ...environmentsQuery(projectId), enabled: canMaintain && !!autoRelease })
-  const targets = useQuery({ ...targetsQuery(projectId), enabled: canMaintain && !!autoRelease })
-  const dev = environments.data?.filter((e) => e.stage === 'development') ?? []
+  const environments = useQuery({ ...environmentsQuery(projectId, applicationId), enabled: open && canMaintain && !!autoRelease })
+  const targets = useQuery({ ...targetsQuery(projectId), enabled: open && canMaintain && !!autoRelease })
+  const dev = environments.data?.filter((e) => e.application_id === applicationId && e.stage === 'development') ?? []
   const ready = targets.data?.filter((t) => t.status === 'ready') ?? []
   const agents = ready.filter(t => t.connection_mode === 'agent' && t.managed_host_id)
   const hosts = agents.filter((t, i) => agents.findIndex(a => a.managed_host_id === t.managed_host_id) === i).slice(0, 8)
@@ -29,7 +67,7 @@ export function DeliveryFields({ projectId, canMaintain }: { projectId: string, 
   const resources = Form.useWatch((values: BuildForm) => values.release_runtime_spec?.resources, form)
   const capacity = useQuery({
     queryKey: ['ops-center', user?.id],
-    enabled: user?.role === 'owner' && canMaintain && !!autoRelease,
+    enabled: open && user?.role === 'owner' && canMaintain && !!autoRelease && dev.length > 0 && agents.length > 0,
     refetchInterval: 10000,
     retry: false,
     queryFn: async () => {
@@ -98,10 +136,11 @@ export function DeliveryFields({ projectId, canMaintain }: { projectId: string, 
         return Promise.resolve()
       } }]}>
         {(fields, { add, remove }, { errors }) => <>
+          {!fields.length && applicationId && <PairPicker key={projectId + applicationId} project={projectId} application={applicationId} english={english} />}
           {!fields.length && dev.length > 0 && capacity.data?.capacity && user?.role === 'owner' && <Form.Item
             label={english ? 'Schedule by available resources' : '按可用资源调度'}
             extra={english ? 'One target per host. Requires free CPU, memory and 512 MiB of disk. Review before saving.' : '每台主机选一个目标。按可用 CPU、内存和至少 512 MiB 剩余磁盘筛选，保存前可调整。'}>
-            <Select value={undefined} disabled={!ranked.length} placeholder={english ? ranked.length + ' suitable hosts' : '符合条件的主机共 ' + ranked.length + ' 台'}
+            <Select remote={{ kind: 'environments', project: projectId, application: applicationId }} eligibility="development" value={undefined} disabled={!ranked.length} placeholder={english ? ranked.length + ' suitable hosts' : '符合条件的主机共 ' + ranked.length + ' 台'}
               options={dev.map(e => ({ value: e.id, label: e.name }))}
               onChange={environment_id => {
                 if (Date.now() - capacity.dataUpdatedAt > 30000) { void capacity.refetch(); return }
@@ -112,7 +151,7 @@ export function DeliveryFields({ projectId, canMaintain }: { projectId: string, 
           {!fields.length && dev.length > 0 && hosts.length > 1 && <Form.Item
             label={english ? 'Deploy across hosts' : '跨主机部署'}
             extra={english ? 'Adds one target per host (up to 8) and selects AMD64 + ARM64. Check your Dockerfile supports both platforms.' : '每台主机选一个目标，最多 8 台。自动选择双架构，请确认 Dockerfile 支持 AMD64 和 ARM64。'}>
-            <Select value={undefined} placeholder={english ? 'Choose a development environment' : '选择开发环境，生成部署列表'}
+            <Select remote={{ kind: 'environments', project: projectId, application: applicationId }} eligibility="development" value={undefined} placeholder={english ? 'Choose a development environment' : '选择开发环境，生成部署列表'}
               options={dev.map(e => ({ value: e.id, label: e.name }))}
               onChange={environment_id => {
                 form.setFieldValue('target_platform', dualPlatform)
@@ -121,10 +160,10 @@ export function DeliveryFields({ projectId, canMaintain }: { projectId: string, 
           </Form.Item>}
           {fields.map(({ key, name }) => <Space key={key} align="baseline" wrap>
             <Form.Item name={[name, 'environment_id']} label={english ? 'Development environment' : '开发环境'} rules={required}>
-              <Select style={{ width: 200 }} options={dev.map((e) => ({ value: e.id, label: e.name }))} />
+              <Select remote={{ kind: 'environments', project: projectId, application: applicationId }} eligibility="development" style={{ width: 200 }} options={dev.map((e) => ({ value: e.id, label: e.name }))} />
             </Form.Item>
             <Form.Item name={[name, 'runtime_target_id']} label={english ? 'Deployment target' : '部署目标'} rules={required}>
-              <Select onChange={() => form.setFieldValue(['automatic_deployments', name, 'bindings'], undefined)} style={{ width: 200 }} options={(targets.data ?? []).map((t) => ({ value: t.id, label: t.name, disabled: t.status !== 'ready' }))} />
+              <Select remote={{ kind: 'targets', project: projectId }} onChange={() => form.setFieldValue(['automatic_deployments', name, 'bindings'], undefined)} style={{ width: 200 }} options={(targets.data ?? []).map((t) => ({ value: t.id, label: t.name, disabled: t.status !== 'ready' }))} />
             </Form.Item>
             <BindingFields project={projectId} english={english} index={name} />
             <StrategyField canWatch={canMaintain} english={english} index={name} />

@@ -1,5 +1,4 @@
-import { workspaceBase } from '../../shared/config/workspace'
-const storageKey = 'owndock.session.v1' + workspaceBase
+const storageKey = 'owndock.session.v1'
 const sessionClearedListeners = new Set<() => void>()
 
 export interface StoredSession {

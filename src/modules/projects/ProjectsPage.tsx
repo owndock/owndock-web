@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Button, Card, Empty, Form, Input, Modal, Skeleton, Space, Typography } from 'antd'
-import { ArrowRight, FolderKanban, Plus } from 'lucide-react'
+import { ArrowRight, FolderKanban, Plus, Search } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom'
 import { ApiError } from '../../shared/api/errors'
 import { useAuth } from '../identity/AuthContext'
 import { createProject } from './api'
+import { matchesProject } from './projectSearch'
 import { projectKeys, projectsQuery } from './queries'
 
 export function ProjectsPage() {
@@ -33,6 +34,9 @@ export function ProjectsPage() {
     },
   })
 
+  const [search, setSearch] = useState('')
+  const visible = (projects.data ?? []).filter(project => matchesProject(search, project.name, project.id))
+  const searchLabel = english ? 'Search by project name or ID' : '搜索项目名称或 ID'
   const canCreate = user?.role === 'owner'
 
   return (
@@ -48,6 +52,16 @@ export function ProjectsPage() {
         {canCreate ? <Button type="primary" icon={<Plus size={16} />} onClick={() => setOpen(true)}>{english ? 'Create project' : '创建项目'}</Button> : null}
       </header>
 
+      {projects.isSuccess && projects.data.length > 0 && (
+        <div className="project-search">
+          <Input allowClear prefix={<Search size={16} />} aria-label={searchLabel} placeholder={searchLabel}
+            value={search} onChange={event => setSearch(event.target.value)} />
+          <Typography.Text type="secondary" role="status">
+            {english ? `${visible.length} of ${projects.data.length} projects` : `显示 ${visible.length} / ${projects.data.length} 个项目`}
+          </Typography.Text>
+        </div>
+      )}
+
       {projects.isPending ? (
         <div className="project-grid"><Card><Skeleton active /></Card><Card><Skeleton active /></Card></div>
       ) : projects.isError ? (
@@ -61,9 +75,13 @@ export function ProjectsPage() {
             {canCreate ? <Button type="primary" onClick={() => setOpen(true)}>{english ? 'Create the first project' : '创建第一个项目'}</Button> : null}
           </Empty>
         </Card>
+      ) : visible.length === 0 ? (
+        <Card><Empty description={english ? 'No matching projects' : '没有匹配的项目'}>
+          <Button onClick={() => setSearch('')}>{english ? 'Clear search' : '清空搜索'}</Button>
+        </Empty></Card>
       ) : (
         <div className="project-grid">
-          {projects.data.map((project) => (
+          {visible.map((project) => (
             <button className="project-card" key={project.id} type="button" onClick={() => navigate(`/projects/${project.id}`)}>
               <span className="project-card-icon"><FolderKanban /></span>
               <span className="project-card-copy">
