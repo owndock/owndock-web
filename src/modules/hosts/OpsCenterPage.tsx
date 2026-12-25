@@ -1,3 +1,4 @@
+import { opsRefreshInterval } from './opsPolling'
 import { NavLink, useLocation } from 'react-router-dom'
 import { opsPages } from './opsNavigation'
 import { DrillHistory, splitDrills } from './DrillHistory'
@@ -23,7 +24,7 @@ export function OpsCenterPage() {
   const query = useQuery({
     queryKey: ['ops-center', user?.id],
     enabled: user?.role === 'owner',
-    refetchInterval: page.key === 'inspection' ? 30000 : 5000,
+    refetchInterval: q => page.key === 'inspection' ? 30000 : page.key === 'traffic' ? 5000 : opsRefreshInterval(q.state.data),
     retry: false,
     queryFn: async () => {
       const { data, error } = await apiClient.GET('/api/v1/ops-center')

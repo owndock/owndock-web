@@ -48,6 +48,25 @@ cleanup() {
 }
 trap cleanup EXIT HUP INT TERM
 
+# Optional explicit subnets when Docker Desktop has exhausted its default pools.
+# Compose still owns both temporary networks and rejects overlapping allocations.
+if [ -n "${OWNDOCK_E2E_DATA_SUBNET:-}${OWNDOCK_E2E_INGRESS_SUBNET:-}" ]; then
+  cp "$override_file" "$test_directory/networks.yaml"
+  override_file=$test_directory/networks.yaml
+  cat >>"$override_file" <<'NETWORKS'
+
+networks:
+  data:
+    ipam:
+      config:
+        - subnet: "${OWNDOCK_E2E_DATA_SUBNET:?set both E2E subnets}"
+  ingress:
+    ipam:
+      config:
+        - subnet: "${OWNDOCK_E2E_INGRESS_SUBNET:?set both E2E subnets}"
+NETWORKS
+fi
+
 awk -v origin="http://127.0.0.1:$web_port" '
   /cors_allowed_origins: \[\]/ {
     print "    cors_allowed_origins:"

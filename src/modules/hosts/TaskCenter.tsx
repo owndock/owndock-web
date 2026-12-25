@@ -1,3 +1,4 @@
+import { activeTaskStates as active, opsRefreshInterval } from './opsPolling'
 import { admissionLabels } from './DisasterRecovery'
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -22,7 +23,6 @@ function downloadRows(kind: string, rows: unknown[]) {
   setTimeout(() => URL.revokeObjectURL(url),1000)
 }
 
-const active = ['running', 'queued', 'validating', 'prepared', 'stopped', 'copying', 'verified', 'starting']
 const problems = [...Object.keys(admissionLabels(false)),'failed', 'interrupted', 'needs_review', 'degraded', 'reverted']
 const group = (state: string) => active.includes(state) ? 'active' : problems.includes(state) ? 'attention' : 'done'
 
@@ -40,7 +40,7 @@ export function TaskCenter() {
   const query = useQuery({
     queryKey: ['ops-center', user?.id, audit],
     enabled: user?.role === 'owner',
-    refetchInterval: 5000,
+    refetchInterval: q => opsRefreshInterval(q.state.data),
     retry: false,
     queryFn: async () => {
       const { data } = await apiClient.GET('/api/v1/ops-center',{params:{query:audit ? {history:'extended'} : {}}})
@@ -108,7 +108,7 @@ export function TaskCenter() {
       <Space wrap className="task-status">{filters.map(([value,label]) => <Button key={value} type={filter === value ? 'primary' : 'default'} onClick={() => setFilter(value ?? 'all')}>{label} · {value === 'all' ? rows.length : rows.filter(t => group(t.state) === value).length}</Button>)}</Space>
       <Button disabled={!data.length} onClick={() => downloadRows('tasks',data.map(row => ({...row,steps:query.data?.migrations?.find(m => m.id === row.id)?.steps})))}>{english ? 'Export filtered tasks' : '导出筛选任务'}</Button>
       </div>
-      <Typography.Paragraph type="secondary">{english ? 'Recent backups, restore checks and migrations, plus the latest scheduling changes. Refreshes every 5 seconds.' : '显示近期备份、恢复验证和迁移记录，以及各服务最近一次调度设置。每 5 秒刷新。'}</Typography.Paragraph>
+      <Typography.Paragraph type="secondary">{english ? 'Recent backups, restore checks and migrations, plus the latest scheduling changes. Refreshes every 5 seconds during tasks and every 30 seconds when idle.' : '显示近期备份、恢复验证和迁移记录，以及各服务最近一次调度设置。任务进行中每 5 秒刷新，空闲时每 30 秒刷新。'}</Typography.Paragraph>
       <Space wrap>
         <Select style={{width:160}} value={kind} onChange={setKind} options={[{ value:'all',label:english ? 'All types' : '全部类型' }, ...Object.entries(names).map(([value,label]) => ({value,label}))]} />
         <Input.Search allowClear value={term} onChange={e => setTerm(e.target.value)} placeholder={english ? 'Service, task or snapshot' : '搜索服务、任务或快照'} />
