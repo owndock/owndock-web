@@ -22,8 +22,14 @@ export function NodeCapacity({id,node,english,now}:{id:string;node:Capacity;engl
       <Tag color={stale?'default':low?'red':'green'}>{stale?(english?'Stale':'已过期'):low?(english?'Low capacity':'容量紧张'):(english?'Within limits':'余量正常')}</Tag>
     </Space>
     {!stale && <>
+      <p>{english?'Available CPU':'可用 CPU'} · {(node.cpu_milli / 1000).toFixed(2)} {english?'cores':'核'}</p>
       <p>{english?'Available memory':'可用内存'} · {memory} MiB</p>
       <Typography.Text type="secondary">{english?'Above reserve':'扣除预留后'} {Math.max(0,memory-384)} MiB · {english?'Free disk':'剩余磁盘'} {disk.toFixed(1)} GiB</Typography.Text>
+      {low && <div><Typography.Text type="danger">
+        {memory<384 && (english ? `Memory shortfall: ${384-memory} MiB. ` : `内存还差 ${384-memory} MiB。`)}
+        {disk<2 && (english ? `Disk shortfall: ${Math.ceil((2-disk)*1024)} MiB. ` : `磁盘还差 ${Math.ceil((2-disk)*1024)} MiB。`)}
+        {english?'Check capacity before starting recovery.':'恢复前请先释放资源。'}
+      </Typography.Text></div>}
     </>}
   </Card>
 }

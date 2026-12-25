@@ -106,6 +106,8 @@ test('recovery center distinguishes stale capacity and pending offsite data', as
   await expect(page.getByText('内存不足，未执行').first()).toBeVisible()
   await expect(page.getByText(/归档已同步.*1 \/ 2/)).toBeVisible()
   await page.setViewportSize({width:390,height:844})
+  await expect(page.getByText(/可用 CPU · 0\.50 核/)).toBeVisible()
+  await expect(page.getByText(/内存还差 84 MiB/)).toBeVisible()
   await expect(page.getByText(/扣除预留后 0 MiB/)).toBeVisible()
 })
 
