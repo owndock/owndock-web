@@ -85,12 +85,13 @@ export function OpsCenterPage() {
   const archived = new Map(info.recovery?.windows?.filter(w=>w.expires>info.updated && !info.databases?.[w.source]).map(w=>[w.source,w.engine]))
   const selected = source && info.databases?.[source]
   const cloudBackup = 'Offsite backup' in info.probes
-  const probeNames: Record<string, string> = english ? {} : { 'Control storage':'控制盘容量','Free inodes':'可用文件索引','Memory reserve':'内存预留','Disk reserve':'磁盘预留','Replica redundancy':'双节点冗余','Alternate ingress':'备用私网入口', Approvals: '审批提醒', 'Private routes': '私网入口', 'Volume sync': '存储卷同步', 'Cloud hosts': '云主机', 'Cloud audit': '审计归档', 'Offsite backup': '异地备份', 'Build Worker': '构建节点' }
+  const probeNames: Record<string, string> = english ? {} : { 'Git primary':'Git 主通道','Git standby':'Git 备用通道','Control storage':'控制盘容量','Free inodes':'可用文件索引','Memory reserve':'内存预留','Disk reserve':'磁盘预留','Replica redundancy':'双节点冗余','Alternate ingress':'备用私网入口', Approvals: '审批提醒', 'Private routes': '私网入口', 'Volume sync': '存储卷同步', 'Cloud hosts': '云主机', 'Cloud audit': '审计归档', 'Offsite backup': '异地备份', 'Build Worker': '构建节点' }
   const states: Record<string,string> = english ? {} : { running: '执行中', ok: '成功', interrupted: '中断', failed: '失败', expired: '已过期' }
   Object.assign(states,admissionLabels(english))
   const checks = Object.entries(info.probes).sort((a,b)=>b[1]-a[1])
   const issues = checks.filter(([,n])=>n>0)
   const advice = (name:string) => {
+    if (name.startsWith('Git ')) return english ? 'Check the build host and its SSH forward.' : '检查构建机是否在线，以及 Git 转发连接是否正常。'
     if (/memory|disk|inode|storage/i.test(name)) return english ? 'Inspect capacity before scheduling more work.' : '检查剩余内存和磁盘，暂缓高负载任务。'
     if (/backup|sync|audit/i.test(name)) return english ? 'Verify the latest backup or sync job.' : '核对最近一次备份或同步记录。'
     if (/ingress|routes|link|redundancy/i.test(name)) return english ? 'Check both hosts and private routes.' : '检查两台主机和私网入口。'

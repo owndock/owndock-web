@@ -379,7 +379,7 @@ test('inspection prioritizes capacity incidents and filters healthy probes', asy
   await installAuthenticatedFixtures(page)
   await page.route('**/api/v1/ops-center', route => route.fulfill({ json: {
     updated: Math.floor(Date.now()/1000), jobs:[], next_backup:0,
-    probes:{API:0,'Free inodes':3,'Memory reserve':0},disks:{},
+    probes:{API:0,'Git standby':1,'Free inodes':3,'Memory reserve':0},disks:{},
   }}))
   await page.goto('/inspection')
   const table=page.locator('.od-checks')
@@ -387,5 +387,7 @@ test('inspection prioritizes capacity incidents and filters healthy probes', asy
   await expect(table).toContainText('API')
   await page.getByRole('button',{name:'只看异常'}).click()
   await expect(table).not.toContainText('API')
+  await expect(table).toContainText('Git 备用通道')
+  await expect(table).toContainText('检查构建机是否在线')
   await expect(table).toContainText('暂缓高负载任务')
 })
