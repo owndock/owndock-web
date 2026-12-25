@@ -84,6 +84,10 @@ export function ProjectContainers({ projectId }: { projectId: string }) {
   const [cursor, setCursor] = useState('')
   const [history, setHistory] = useState<string[]>([])
   const [filter,setFilter] = useState('')
+  const [issuesOnly,setIssuesOnly] = useState(false)
+  const needsReview = (row: RuntimeInventoryState) => row.presence==='present' &&
+    (row.container?.health==='unhealthy' || row.container?.oom_killed ||
+      ['dead','exited','restarting'].includes(row.container?.state ?? ''))
   const [trend,setTrend] = useState('')
   const [live,setLive] = useState(false)
   const query = useQuery({...runtimeInventoryQuery(projectId, runtimeTargetId, includeAbsent, cursor, state, health),
@@ -101,8 +105,9 @@ export function ProjectContainers({ projectId }: { projectId: string }) {
   const combined: ResourceQuery = { isPending: query.isPending || targets.isPending, isError: query.isError || targets.isError, error: query.error ?? targets.error, refetch: async () => { await Promise.all([query.refetch(), targets.refetch()]) } }
   const pageRows = selectedInstanceId ? (query.data?.items ?? []).filter((item) => item.runtime_id === selectedInstanceId) : (query.data?.items ?? [])
   const term = filter.trim().toLowerCase()
-  const containerRows = term ? pageRows.filter(row =>
+  const matches = term ? pageRows.filter(row =>
     [row.name, row.runtime_id, row.container?.image_digest, row.container?.image_reference, row.runtime_target_name].some(value => value?.toLowerCase().includes(term))) : pageRows
+  const containerRows = issuesOnly ? matches.filter(needsReview) : matches
   const actions = <Space wrap>{access.canMaintain && <ResourceControl project={projectId} targets={targets.data ?? []} english={english} />}<Select remote={{ kind: 'targets', project: projectId }} allowClear value={runtimeTargetId || undefined} onChange={(value) => selectTarget(value ?? '')} placeholder={english ? 'All runtime targets' : '全部运行目标'} style={{ minWidth: 220 }} options={(targets.data ?? []).map((item) => ({ value: item.id, label: item.name }))} />{selectedInstanceId ? <Tag closable onClose={() => setSearchParam(search, setSearch, 'instance_id', '')}>{english ? 'Instance' : '实例'} · {selectedInstanceId}</Tag> : null}<Select allowClear value={state || undefined} onChange={(value) => selectState(value ?? '')} placeholder={english ? 'All states' : '全部状态'} style={{ minWidth: 140 }} options={['created', 'running', 'paused', 'restarting', 'removing', 'exited', 'dead'].map((value) => ({ value, label: enumLabel(value, english) }))} /><Select allowClear value={health || undefined} onChange={(value) => selectHealth(value ?? '')} placeholder={english ? 'All health states' : '全部健康状态'} style={{ minWidth: 160 }} options={['healthy', 'unhealthy', 'starting', 'none'].map((value) => ({ value, label: value === 'none' ? (english ? 'No health check' : '未配置健康检查') : enumLabel(value, english) }))} /><Checkbox checked={includeAbsent} onChange={(event) => selectAbsent(event.target.checked)}>{english ? 'Include recently absent' : '包含近期已消失容器'}</Checkbox></Space>
   const summary = query.data?.summary
   return <ResourceLayout titleKey="nav.containerHealth" description="View container state, health, and runtime target." zhDescription="查看容器状态、健康情况和所属运行目标。" query={combined} actions={actions}>
@@ -124,6 +129,13 @@ export function ProjectContainers({ projectId }: { projectId: string }) {
       <Input.Search allowClear style={{maxWidth:280}} placeholder={english ? 'Filter this page by name, ID or image' : '筛选本页名称、ID 或镜像'} value={filter} onChange={e=>setFilter(e.target.value)} />
       <Checkbox checked={live} onChange={event=>setLive(event.target.checked)}>{english ? 'Refresh every 30s' : '每 30 秒刷新'}</Checkbox>
     </div>
+    <div className="od-filter-summary">
+      <Checkbox checked={issuesOnly} onChange={e=>setIssuesOnly(e.target.checked)}>{english?'Needs attention on this page':'仅看本页异常'} · {matches.filter(needsReview).length}</Checkbox>
+      <span role="status">{english?'Showing':'本页显示'} {containerRows.length} / {pageRows.length}</span>
+      {Boolean(filter||issuesOnly||state||health||includeAbsent||selectedInstanceId||runtimeTargetId) && <Button size="small" onClick={()=>{
+        setFilter('');setIssuesOnly(false);setIncludeAbsent(false);quick('','');selectTarget('')
+      }}>{english?'Reset filters':'重置筛选'}</Button>}
+    </div>
     {query.isPending ? <Spin /> : !containerRows.length ? <Empty description={selectedInstanceId && query.data?.next_cursor
       ? (english ? 'Instance not on this page. Check the next page.' : '当前页没有该实例，请查看下一页。')
       : (english ? 'No matching containers' : '没有匹配的容器')} /> : <div className="od-containers">
@@ -133,9 +145,9 @@ export function ProjectContainers({ projectId }: { projectId: string }) {
       const appId = deployment?.application_id
       const trendKey = JSON.stringify([projectId,item.runtime_target_id,item.runtime_id])
       const canManage = item.controllable && access.canMaintain && item.presence==='present'
-      return <article key={[item.runtime_target_id,item.runtime_id,item.presence].join(':')}>
+      return <article data-attention={Boolean(needsReview(item))} key={[item.runtime_target_id,item.runtime_id,item.presence].join(':')}>
         <div className="od-container-row">
-          <div><strong>{item.name}</strong><small>{item.runtime_target_name ?? target?.name ?? (english ? 'Target unavailable' : '运行目标不可用')}</small></div>
+          <div><strong>{item.name}</strong><small className="od-image-ref">{item.container?.image_reference}</small><small>{item.runtime_target_name ?? target?.name ?? (english ? 'Target unavailable' : '运行目标不可用')}</small></div>
           <div>{item.presence==='absent' ? <Tag>{enumLabel(item.presence,english)}</Tag> : <Space wrap size={4}><Tag color={item.container?.state === 'running' ? 'processing' : item.container?.state === 'restarting' ? 'warning' : item.container?.state === 'exited' || item.container?.state === 'dead' ? 'error' : 'default'}>{enumLabel(item.container?.state ?? 'unknown', english)}</Tag><Tag color={item.container?.health === 'healthy' ? 'success' : item.container?.health === 'unhealthy' ? 'error' : item.container?.health === 'starting' ? 'warning' : 'default'}>{item.container?.health && item.container.health !== 'none' ? enumLabel(item.container.health, english) : (english ? 'No health check' : '未配置健康检查')}</Tag>{item.container?.oom_killed ? <Tag color="error">OOM</Tag> : null}</Space>}</div>
           <Space wrap>
             {appId && <Button type="link" onClick={()=>void navigate('/monitoring/services/'+encodeURIComponent(appId)+'?'+new URLSearchParams({

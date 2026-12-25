@@ -1,0 +1,30 @@
+/* Operational summaries and scoped investigation */
+.od-workspace-strip,.od-filter-summary {
+  display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;
+  padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);
+  min-width:0;font-variant-numeric:tabular-nums
+}
+.od-workspace-strip strong {margin-inline-end:auto;overflow-wrap:anywhere}
+.od-workspace-strip button {
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;
+  padding:6px 12px;background:var(--soft);color:inherit;border:1px solid transparent;
+  font:inherit;border-radius:8px;cursor:pointer
+}
+.od-workspace-strip button[data-alert=true] {color:var(--danger);border-color:currentColor}
+.od-workspace-strip button:is(:hover,:focus-visible) {color:var(--accent);border-color:currentColor}
+.od-filter-summary {font-size:13px;margin-bottom:12px}
+.od-filter-summary > span {color:var(--muted)}
+.od-filter-summary .ant-btn {margin-inline-start:auto}
+.od-containers article[data-attention=true] {box-shadow:inset 3px 0 var(--danger)}
+.od-container-row .od-image-ref {display:block;overflow-wrap:anywhere;font-family:ui-monospace,monospace}
+.od-container-row .od-image-ref:empty {display:none}
+@media(max-width:680px){
+  .od-workspace-strip strong {width:100%}
+  .od-workspace-strip button {flex:1 1 128px;min-height:42px}
+}
+.od-last-failure {
+  display:grid;gap:3px;max-width:100%;overflow-wrap:anywhere;
+  border-inline-start:3px solid var(--danger);padding-inline-start:12px
+}
+.od-last-failure span {font-size:12px;color:var(--danger)}
+.od-last-failure strong {font-size:13px}

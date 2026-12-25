@@ -2,7 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { App, Button, Card, Descriptions, Empty, Input, Space, Tag, Typography } from 'antd'
 import { Select } from '../../shared/ui/Select'
 import { ArrowLeft, RefreshCw } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
@@ -20,6 +20,8 @@ export function BuildDetailPage() {
   const { search } = useLocation()
   const [stage, setStage] = useState<string>()
   const [wrapLines, setWrapLines] = useState(true)
+  const output = useRef<HTMLDivElement>(null)
+  const [follow,setFollow] = useState(false)
   const [keyword, setKeyword] = useState('')
   const access = useProjectAccess(projectId ?? '')
   const { message, modal } = App.useApp()
@@ -87,6 +89,11 @@ export function BuildDetailPage() {
   const needle = keyword.trim().toLowerCase()
   const visible = entries.filter(e => (!stage || e.stage === stage || (e.stage === 'check' && stage.startsWith('check:') &&
     (e.message.startsWith('['+stage.slice(6)+'] ') || e.message.startsWith('check '+stage.slice(6)+' ')))) && (!needle || e.message.toLowerCase().includes(needle))).slice(-2000)
+  const tail = visible.at(-1)?.sequence
+  useEffect(()=>{
+    const node=output.current
+    if (node && follow) node.scrollTop=node.scrollHeight
+  },[follow,tail,wrapLines,stage,keyword])
   const lastLogPage = logs.data?.pages.at(-1)
   const { fetchNextPage, hasNextPage, isFetchingNextPage } = logs
   useEffect(() => {
@@ -180,7 +187,7 @@ export function BuildDetailPage() {
         <Link to={`/logs?${new URLSearchParams({ project_id: projectId, application_id: item.application_id, deployment_id: d.id })}`}>{english ? 'Runtime logs' : '运行日志'}</Link>
       </>}</Space></div>})}
     </Card>}
-    <Card id="pipeline-logs" title={english ? 'Redacted Build logs' : '脱敏构建日志'} extra={<Space wrap><Button size="small" aria-pressed={wrapLines} type={wrapLines ? 'primary' : 'default'} onClick={() => setWrapLines(value => !value)}>{english ? 'Wrap lines' : '自动换行'}</Button><Tag>{visible.length} / {entries.length}</Tag>{lastLogPage?.complete && <Tag color="success">{english ? 'Complete' : '已完成'}</Tag>}{logs.data?.pages.some((page) => page.truncated) && <Tag color="warning">{english ? 'Truncated' : '已截断'}</Tag>}</Space>}>
+    <Card id="pipeline-logs" title={english ? 'Redacted Build logs' : '脱敏构建日志'} extra={<Space wrap><Button size="small" aria-pressed={follow} type={follow?'primary':'default'} onClick={()=>setFollow(!follow)}>{english?'Follow latest':'跟随最新日志'}</Button><Button size="small" aria-pressed={wrapLines} type={wrapLines ? 'primary' : 'default'} onClick={() => setWrapLines(value => !value)}>{english ? 'Wrap lines' : '自动换行'}</Button><Tag>{visible.length} / {entries.length}</Tag>{lastLogPage?.complete && <Tag color="success">{english ? 'Complete' : '已完成'}</Tag>}{logs.data?.pages.some((page) => page.truncated) && <Tag color="warning">{english ? 'Truncated' : '已截断'}</Tag>}</Space>}>
       <Space wrap style={{ marginBottom: 12 }}>
         <Select searchable allowClear style={{ width: 160 }} aria-label={english ? 'Log stage' : '日志阶段'} placeholder={english ? 'All stages' : '全部阶段'} value={stage} onChange={setStage}
           options={[...Object.entries(stages).map(([value, label]) => ({ value, label })),
@@ -195,7 +202,10 @@ export function BuildDetailPage() {
           map?.scrollIntoView({block:'start'})
         }}>{english?'Back to stages':'返回流水线阶段'}</Button>}
       </Space>
-      <div className="build-log-output" tabIndex={0} role="region" aria-label={english ? 'Build log output' : '构建日志内容'} data-wrap={wrapLines}>{visible.map((entry) => <div key={entry.sequence}><Typography.Text className="log-prefix">{String(entry.sequence).padStart(5, '0')} [{stages[entry.stage]}]</Typography.Text> <span>{entry.message}</span></div>)}{!logs.isPending && visible.length === 0 && <Empty description={logs.isError ? logs.error.message : (english ? 'No matching logs' : '暂无匹配日志')} />}</div></Card>
+      <div ref={output} onScroll={e=>{
+        const node=e.currentTarget
+        if (follow && node.scrollHeight-node.scrollTop-node.clientHeight>24) setFollow(false)
+      }} className="build-log-output" tabIndex={0} role="region" aria-label={english ? 'Build log output' : '构建日志内容'} data-wrap={wrapLines}>{visible.map((entry) => <div key={entry.sequence}><Typography.Text className="log-prefix">{String(entry.sequence).padStart(5, '0')} [{stages[entry.stage]}]</Typography.Text> <span>{entry.message}</span></div>)}{!logs.isPending && visible.length === 0 && <Empty description={logs.isError ? logs.error.message : (english ? 'No matching logs' : '暂无匹配日志')} />}</div></Card>
   </div>
 }
 

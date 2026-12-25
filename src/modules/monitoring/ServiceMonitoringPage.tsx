@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Alert, Button, Card, Empty, Segmented, Space, Table, Tag, Typography } from 'antd'
 import { Select } from '../../shared/ui/Select'
 import { ArrowLeft, ExternalLink, RefreshCw, Activity, Boxes, Layers, Network, ScrollText, Rocket } from 'lucide-react'
-import { useEffect, useRef, useMemo, useState } from 'react'
+import { useEffect, useRef, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
@@ -27,14 +27,20 @@ export function ServiceMonitoringPage() {
   const [search, setSearch] = useSearchParams()
   const projectID = search.get('project_id') ?? ''
   const queryKey = new URLSearchParams(search)
-  queryKey.delete('view')
+  for (const key of ['view','chart','attention']) queryKey.delete(key)
   const queryString = queryKey.toString()
   const query = useMemo(() => serviceOverviewQueryFromSearch(new URLSearchParams(queryString)), [queryString])
   const rolling = search.get('range') !== 'custom'
   const result = useQuery(serviceOverviewQuery(projectID, serviceId, query, rolling, rolling ? () => serviceOverviewQueryFromSearch(search) : undefined))
   const data = result.data
   const series = data?.metrics.series
-  const [chartMode,setChartMode] = useState<'traffic' | 'resources'>('traffic')
+  const chartMode = search.get('chart') === 'resources' ? 'resources' : 'traffic'
+  const setChartMode = (mode:string) => {
+    const next = new URLSearchParams(search)
+    if (mode==='resources') next.set('chart', mode)
+    else next.delete('chart')
+    setSearch(next,{preventScrollReset:true})
+  }
   const latest = data?.deployments.reduce<(typeof data.deployments)[number] | undefined>(
     (current, row) => !current || Date.parse(row.updated_at)>Date.parse(current.updated_at) ? row : current, undefined)
   const traffic = [
@@ -64,6 +70,19 @@ export function ServiceMonitoringPage() {
     target?.focus({preventScroll:true})
     if (target && target.getBoundingClientRect().top > window.innerHeight - 100) target.scrollIntoView({block:'start'})
   }, [view, data])
+  const failed = data?.deployments.filter(row => row.status === 'failed') ?? []
+  const attention = instanceRows.filter(row => row.state!=='running' || row.health==='unhealthy')
+  const narrowed = search.get('attention')==='1'
+  function openPanel(id:string, issues=false) {
+    const next = new URLSearchParams(search)
+    if (id==='overview') next.delete('view')
+    else next.set('view',id)
+    if (issues) next.set('attention','1')
+    else next.delete('attention')
+    if (view===id) document.getElementById('workspace-'+id)?.focus()
+    else pendingFocus.current=id
+    setSearch(next,{preventScrollReset:true})
+  }
   const setRange = (range: MetricsRange) => {
     const next = new URLSearchParams(search)
     next.set('range', range)
@@ -104,8 +123,9 @@ export function ServiceMonitoringPage() {
     {data ? <>
       <div className="od-workspace-strip">
         <strong>{query.environment_id ? environmentNames.get(query.environment_id) ?? (english ? 'Selected environment' : '所选环境') : (english ? 'All environments' : '全部环境')}</strong>
-        <span>{english ? 'Active instances' : '运行中实例'} · {data.instances.filter(row => row.state === 'running').length} / {data.instances.length}</span>
-        <span>{english ? 'Failed deployments in view' : '当前列表失败部署'} · {data.deployments.filter(row => row.status === 'failed').length}</span>
+        <button type="button" onClick={()=>openPanel('instances')}><Boxes size={16}/>{english?'Running':'运行中'} <b>{data.instances.filter(row=>row.state==='running').length} / {data.instances.length}</b></button>
+        <button type="button" data-alert={attention.length>0} onClick={()=>openPanel('instances',true)}>{english?'Instances needing review':'待检查实例'} <b>{attention.length}</b></button>
+        <button type="button" data-alert={failed.length>0} onClick={()=>openPanel('deploys',true)}>{english?'Failed deployments in view':'当前列表失败部署'} <b>{failed.length}</b></button>
       </div>
       <section className="od-release-bar"  aria-label={english ? 'Deployment summary' : '部署摘要'}>
         <div><small>{english ? 'Most recently updated deployment' : '最近更新的部署'}</small>
@@ -132,17 +152,7 @@ export function ServiceMonitoringPage() {
           ['logs', english ? 'Related logs' : '关联日志', null, ScrollText],
         ] as const).map(([id, label, value, Icon]) => <button type="button" key={id}
           aria-pressed={view===id}
-          onClick={() => {
-            const next = new URLSearchParams(search)
-            if (id==='overview') next.delete('view')
-            else next.set('view',id)
-            if (view === id) {
-              document.getElementById('workspace-' + id)?.focus()
-              return
-            }
-            pendingFocus.current = id
-            setSearch(next, {preventScrollReset:true})
-          }}>
+          onClick={() => openPanel(id)}>
           <Icon size={16} aria-hidden /><span>{label}</span>{value!==null && <strong>{value}</strong>}
         </button>)}
       </nav>
@@ -173,10 +183,14 @@ export function ServiceMonitoringPage() {
         })}
       </div>
       </section>}
+      {narrowed && (view==='instances'||view==='deploys') && <div className="od-filter-summary" role="status">
+        {view==='instances' ? (english?'Not running or unhealthy':'未运行或健康检查失败') : (english?'Failed deployments only':'仅显示失败部署')}
+        <Button size="small" onClick={()=>openPanel(view)}>{english?'Show all':'显示全部'}</Button>
+      </div>}
       {view==='versions' && <Card tabIndex={-1} id="workspace-versions" className="control-card" title={english ? 'Releases' : '发布版本'}>
         <Space wrap>{data.releases.map((release, index) => <Link key={release.id} aria-label={`${english ? 'Open Release' : '打开 Release'} ${formatReleaseReference(release.image_digest, english)}`} to={resourcePath(projectID, 'releases', { application_id: serviceId, release_id: release.id })}><Tag className="service-evidence-tag" color={index === 0 ? 'blue' : 'default'}>{formatReleaseReference(release.image_digest, english)}</Tag></Link>)}{data.releases.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={english ? 'No Releases' : '暂无版本'} /> : null}</Space>
       </Card>}
-      {view==='deploys' && <Card tabIndex={-1} id="workspace-deploys" className="control-card" title={english ? 'Deployments' : '部署记录'}><Table size="small" rowKey="id" dataSource={data.deployments} pagination={{pageSize:10,hideOnSinglePage:true}} scroll={{ x: 850 }} columns={[
+      {view==='deploys' && <Card tabIndex={-1} id="workspace-deploys" className="control-card" title={english ? 'Deployments' : '部署记录'}><Table size="small" rowKey="id" key={String(narrowed)} dataSource={narrowed ? failed : data.deployments} pagination={{pageSize:10,hideOnSinglePage:true}} scroll={{ x: 850 }} columns={[
           { title: english ? 'Deployment' : '部署', dataIndex: 'id', render: (value: string) => <EvidenceLink to={resourcePath(projectID, 'deployments', { application_id: serviceId, deployment_id: value })}>{value}</EvidenceLink> },
           { title: english ? 'Release' : '发布版本', dataIndex: 'release_id', render: (value: string) => <EvidenceLink to={resourcePath(projectID, 'releases', { application_id: serviceId, release_id: value })}>{releaseNames.get(value) ?? (english ? 'Release information unavailable' : '发布版本信息不可用')}</EvidenceLink> },
           { title: english ? 'Environment' : '环境', dataIndex: 'environment_id', render: (value: string) => <EvidenceLink to={resourcePath(projectID, 'environments', { application_id: serviceId, environment_id: value })}>{environmentNames.get(value) ?? (english ? 'Unavailable environment' : '环境不可用')}</EvidenceLink> },
@@ -195,7 +209,7 @@ export function ServiceMonitoringPage() {
         { title: english ? 'Evidence' : '证据', render: (_, row) => <Space size="small">{row.deployment_id ? <EvidenceLink to={resourcePath(projectID, 'deployments', { application_id: serviceId, deployment_id: row.deployment_id })}>{row.deployment_id}</EvidenceLink> : null}<span>{row.failure_code || (row.observed_at ? formatAppDateTime(row.observed_at) : '—')}</span></Space> },
       ]} /></Card>}
 
-      {(view==='instances') && <Card tabIndex={-1} id="workspace-instances" className="control-card" title={english ? 'Runtime instances and resources' : '运行实例与资源'}><Table rowKey="runtime_id" dataSource={instanceRows} pagination={false} scroll={{ x: 1000 }} locale={{ emptyText: <Empty description={english ? 'No verified running instances' : '暂无已验证运行实例'} /> }} columns={[
+      {(view==='instances') && <Card tabIndex={-1} id="workspace-instances" className="control-card" title={english ? 'Runtime instances and resources' : '运行实例与资源'}><Table rowKey="runtime_id" dataSource={narrowed ? attention : instanceRows} pagination={false} scroll={{ x: 1000 }} locale={{ emptyText: <Empty description={narrowed ? (english?'No instances needing review':'暂无待检查实例') : english ? 'No verified running instances' : '暂无已验证运行实例'} /> }} columns={[
         { title: english ? 'Instance' : '实例', dataIndex: 'name', render: (value: string, row) => <Link className="alert-name service-instance-link" to={resourcePath(projectID, 'containers', { runtime_target_id: row.runtime_target_id, instance_id: row.runtime_id })}><strong>{value}</strong><small>{row.runtime_id}</small></Link> },
         { title: english ? 'State / health' : '状态 / 健康', render: (_, row) => <Space><Tag color={row.state === 'running' ? 'success' : 'default'}>{enumLabel(row.state, english)}</Tag>{row.health ? <Tag>{enumLabel(row.health, english)}</Tag> : null}</Space> },
         { title: 'CPU', dataIndex: 'cpu', render: (value?: number) => value === undefined ? '—' : `${value.toFixed(1)}%` },

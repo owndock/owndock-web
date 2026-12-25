@@ -687,6 +687,13 @@ test('preserves exact service evidence across delivery, logs, containers, and Tr
   await page.goto('/monitoring/services/application-1?project_id=project-1&range=1h')
   await expect(page.getByRole('heading', { name: 'Payments API', exact: true })).toBeVisible()
   await expect(page.locator('.demo-kicker')).toContainText('应用工作台实时数据')
+  await page.locator('.od-workspace-strip').getByText('待检查实例',{exact:false}).click()
+  await expect(page).toHaveURL(/view=instances&attention=1/)
+  await page.locator('.od-filter-summary').getByText('显示全部').click()
+  await expect(page).not.toHaveURL(/attention=/)
+  await page.locator('.od-workspace-strip').getByText('当前列表失败部署',{exact:false}).click()
+  await expect(page.locator('#workspace-deploys')).toBeFocused()
+  await expect(page).toHaveURL(/range=1h/)
   await page.locator('.od-app-sections button').last().click()
   await expect(page.locator('#workspace-logs')).toBeFocused()
   await expect(page.locator('.demo-kicker')).not.toContainText('project-1')
@@ -1075,7 +1082,8 @@ test('filters Git builds, distinguishes partial delivery and searches stage logs
   await page.route('**/api/v1' + root, route => route.fulfill({ json: { items: [build, { ...build, id: 'other', status: 'failed' }] } }))
   await page.route('**/api/v1' + root + '/build-one', route => route.fulfill({ json: build }))
   await page.route('**/api/v1' + root + '/build-one/logs?*', route => route.fulfill({ json: {
-    complete: true, items: [{ sequence: 1, stage: 'checkout', message: 'fetch refs' }, { sequence: 2, stage: 'build', message: 'build finished' }],
+    complete: true, items: [{ sequence: 1, stage: 'checkout', message: 'fetch refs' }, { sequence: 2, stage: 'build', message: 'build finished' },
+      ...Array.from({length:60},(_,i)=>({sequence:i+3,stage:'system',message:'output '+i}))],
   } }))
   await page.goto(root + '?status=succeeded')
   await expect(page.getByText('部署成功 1/2')).toBeVisible()
@@ -1086,6 +1094,12 @@ test('filters Git builds, distinguishes partial delivery and searches stage logs
   await input.fill('ABCDEF')
   await page.getByText('查看日志', { exact: true }).click()
   await expect(page.getByText('build finished')).toBeVisible()
+  const follow = page.getByRole('button',{name:'跟随最新日志'})
+  await follow.click()
+  const output = page.locator('.build-log-output')
+  await expect.poll(()=>output.evaluate(node=>node.scrollTop)).toBeGreaterThan(0)
+  await output.evaluate(node=>{node.scrollTop=0})
+  await expect(follow).toHaveAttribute('aria-pressed','false')
   const wrap = page.getByRole('button', { name: '自动换行' })
   await expect(page.locator('.build-log-output')).toHaveCSS('white-space', 'pre-wrap')
   await wrap.click()
@@ -1105,6 +1119,7 @@ test('filters Git builds, distinguishes partial delivery and searches stage logs
   await page.getByText('清空筛选').click()
   await expect(page.getByText('构建历史 · 2')).toBeVisible()
   await expect(page.locator('.od-run-links a')).toHaveCount(2)
+  await expect(page.locator('.od-last-failure')).toHaveAttribute('href',root+'/other')
   await expect(page.locator('.od-run-history')).toContainText('50%')
 })
 

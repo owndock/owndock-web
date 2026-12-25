@@ -15,6 +15,7 @@ export function BuildHistory({ projectId, builds, applications, english }: {
   const rows = historyRows(builds, filters)
   const pending = rows.filter(b => b.status === 'queued' && b.configuration_snapshot.pipeline?.approval && !b.approved_by)
   const latest = rows[0]
+  const lastFailure = rows.find(run=>run.status==='failed')
   const samples = rows.slice(0,20).reverse()
   const completed = samples.filter(b=>b.status==='failed'||b.status==='succeeded')
   const succeeded = rows.filter(row => row.status === 'succeeded').length
@@ -52,6 +53,11 @@ export function BuildHistory({ projectId, builds, applications, english }: {
       <section className="od-run-history" aria-label={english?'Recent builds':'近期构建'}>
         <div><strong>{english?'Recent builds':'近期构建'} · {samples.length}</strong>
           <small>{english?'Success rate (finished builds)':'成功率（仅成功和失败）'} {completed.length?Math.round(completed.filter(b=>b.status==='succeeded').length*100/completed.length)+'%':'—'}</small></div>
+        {lastFailure && <Link className="od-last-failure" to={detail(lastFailure)}>
+          <span>{english?'Latest failure':'最近一次失败'}</span>
+          <strong>{appName(lastFailure)} · {lastFailure.revision.commit_sha.slice(0,8)}</strong>
+          <small>{dateTime(lastFailure.created_at)}</small>
+        </Link>}
         <div className="od-run-links">{samples.map((run,i)=>{
           const label=[appName(run),run.revision.commit_sha.slice(0,8),enumLabel(run.status,english),buildDuration(run.started_at,run.finished_at)].join(' · ')
           return <Link key={run.id} to={detail(run)} title={label} aria-label={label} data-run={run.status}>

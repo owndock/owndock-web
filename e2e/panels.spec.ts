@@ -301,6 +301,10 @@ test('container actions, on-demand metrics and scoped workspace fit a phone',asy
   const request=page.waitForRequest(req=>req.url().includes('health=unhealthy'))
   await page.locator('.od-container-toolbar').getByText('不健康').click()
   await request
+  await page.getByText('仅看本页异常',{exact:false}).click()
+  await expect(page.locator('.od-filter-summary')).toContainText('1 / 1')
+  await page.getByRole('button',{name:'重置筛选'}).click()
+  await expect(page.locator('.od-filter-summary input')).not.toBeChecked()
   await page.locator('.od-containers summary').click()
   await expect(page.locator('.od-container-meta')).toContainText('instance-1')
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
@@ -311,6 +315,9 @@ test('container actions, on-demand metrics and scoped workspace fit a phone',asy
   await row.getByText('Payments API').click()
   await expect(page).toHaveURL(/monitoring\/services\/application-1.*environment_id=environment-1/)
   await page.getByText('资源趋势',{exact:true}).click()
+  await expect(page.locator('.monitoring-chart-grid')).toContainText('网络接收')
+  await expect(page).toHaveURL(/chart=resources/)
+  await page.reload()
   await expect(page.locator('.monitoring-chart-grid')).toContainText('网络接收')
 })
 
