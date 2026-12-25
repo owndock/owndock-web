@@ -1,7 +1,7 @@
 import { NavLink, useLocation } from 'react-router-dom'
 import { opsPages } from './opsNavigation'
 import { DrillHistory, splitDrills } from './DrillHistory'
-import { DisasterRecovery, admissionLabels } from './DisasterRecovery'
+import { DisasterRecovery, NodeCapacity, admissionLabels } from './DisasterRecovery'
 import { RecoveryPanel } from './RecoveryPanel'
 import { DatabasePlan } from './DatabasePlan'
 import { useState } from 'react'
@@ -23,7 +23,7 @@ export function OpsCenterPage() {
   const query = useQuery({
     queryKey: ['ops-center', user?.id],
     enabled: user?.role === 'owner',
-    refetchInterval: 5000,
+    refetchInterval: page.key === 'inspection' ? 30000 : 5000,
     retry: false,
     queryFn: async () => {
       const { data, error } = await apiClient.GET('/api/v1/ops-center')
@@ -31,6 +31,7 @@ export function OpsCenterPage() {
       return data
     },
   })
+  const [issuesOnly,setIssuesOnly] = useState(false)
   const [source, setSource] = useState<string>()
   const job = useMutation({
     onSuccess: () => query.refetch(),
@@ -84,10 +85,18 @@ export function OpsCenterPage() {
   const archived = new Map(info.recovery?.windows?.filter(w=>w.expires>info.updated && !info.databases?.[w.source]).map(w=>[w.source,w.engine]))
   const selected = source && info.databases?.[source]
   const cloudBackup = 'Offsite backup' in info.probes
-  const probeNames: Record<string, string> = english ? {} : { 'Memory reserve':'内存预留','Disk reserve':'磁盘预留','Replica redundancy':'双节点冗余','Alternate ingress':'备用私网入口', Approvals: '审批提醒', 'Private routes': '私网入口', 'Volume sync': '存储卷同步', 'Cloud hosts': '云主机', 'Cloud audit': '审计归档', 'Offsite backup': '异地备份', 'Build Worker': '构建节点' }
+  const probeNames: Record<string, string> = english ? {} : { 'Control storage':'控制盘容量','Free inodes':'可用文件索引','Memory reserve':'内存预留','Disk reserve':'磁盘预留','Replica redundancy':'双节点冗余','Alternate ingress':'备用私网入口', Approvals: '审批提醒', 'Private routes': '私网入口', 'Volume sync': '存储卷同步', 'Cloud hosts': '云主机', 'Cloud audit': '审计归档', 'Offsite backup': '异地备份', 'Build Worker': '构建节点' }
   const states: Record<string,string> = english ? {} : { running: '执行中', ok: '成功', interrupted: '中断', failed: '失败', expired: '已过期' }
   Object.assign(states,admissionLabels(english))
-  return <Space className="operations-center" orientation="vertical" size="large" style={{ width: '100%' }}>
+  const checks = Object.entries(info.probes).sort((a,b)=>b[1]-a[1])
+  const issues = checks.filter(([,n])=>n>0)
+  const advice = (name:string) => {
+    if (/memory|disk|inode|storage/i.test(name)) return english ? 'Inspect capacity before scheduling more work.' : '检查剩余内存和磁盘，暂缓高负载任务。'
+    if (/backup|sync|audit/i.test(name)) return english ? 'Verify the latest backup or sync job.' : '核对最近一次备份或同步记录。'
+    if (/ingress|routes|link|redundancy/i.test(name)) return english ? 'Check both hosts and private routes.' : '检查两台主机和私网入口。'
+    return english ? 'Check service status and recent logs.' : '检查服务状态和最近日志。'
+  }
+  return <Space className="operations-center"  orientation="vertical" size="large" style={{ width: '100%' }}>
 
     <header className="page-heading">
       <Typography.Title level={2}>{english ? page.en : page.zh}</Typography.Title>
@@ -97,6 +106,33 @@ export function OpsCenterPage() {
       {opsPages.map(item => <NavLink key={item.key} to={'/' + item.key}>{english ? item.en : item.zh}</NavLink>)}
     </nav>
     {stale && <Alert type="error" title={english ? 'Worker offline. Showing last results.' : '监控任务已离线，以下为上次检查结果。'} />}
+    {page.key === 'inspection' && <>
+      {Object.keys(info.capacity ?? {}).length > 0 && <div className="od-inspection-nodes">
+        {Object.entries(info.capacity ?? {}).map(([id,node]) =>
+          <NodeCapacity key={id} id={id} node={node} english={english} now={info.updated}/>)}
+      </div>}
+      <Card title={english ? 'Latest checks' : '最近巡检'} extra={date(info.updated)}>
+        <Space wrap>
+          <Tag>{english ? 'Checks' : '检查项'} · {checks.length}</Tag>
+          <Tag color={stale || !checks.length ? 'default' : issues.length ? 'orange':'green'}>
+            {stale || !checks.length ? (english ? 'Unknown':'状态未知') : (english ? 'Needs attention':'需关注')+' · '+issues.length}
+          </Tag>
+          <Button aria-pressed={issuesOnly} type={issuesOnly?'primary':'default'} onClick={()=>setIssuesOnly(!issuesOnly)}>
+            {english ? 'Only issues':'只看异常'}
+          </Button>
+          <NavLink to="/ops-center">{english ? 'Capacity and recovery':'容量与灾备'}</NavLink>
+        </Space>
+        <Table className="od-checks" size="small" pagination={false} rowKey="name"
+          dataSource={(issuesOnly ? issues : checks).map(([name,n])=>({name,n}))}
+          columns={[
+            {title:english?'Service':'检查项',dataIndex:'name',render:(name:string)=>probeNames[name] ?? name},
+            {title:english?'Status':'状态',width:110,render:(_,row)=><Tag color={stale?'default':row.n>=3?'red':row.n?'orange':'green'}>
+              {stale?(english?'Stale':'过期'):row.n?(english?'Failed':'异常'):(english?'Healthy':'正常')}
+            </Tag>},
+            {title:english?'Next step':'处理建议',render:(_,row)=>stale?(english?'Check the monitoring worker.':'检查巡检任务是否在线。'):row.n?advice(row.name):'—'},
+          ]} />
+      </Card>
+    </>}
     {page.key === 'ops-center' && <>
     {'Memory reserve' in info.probes && <DisasterRecovery info={info} english={english} stale={stale} />}
     {Boolean(info.drills?.length) && <DrillHistory info={info} english={english} />}

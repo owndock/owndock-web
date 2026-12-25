@@ -10,3 +10,5 @@
  .od-flow li[data-status=process] button {animation:od-running 2s ease-in-out infinite alternate}
  @keyframes od-running {to {box-shadow:inset 0 0 0 2px #3986ed}}
 }
+.od-checks {margin-top:16px;overflow-wrap:anywhere}
+.od-inspection-nodes { display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); }

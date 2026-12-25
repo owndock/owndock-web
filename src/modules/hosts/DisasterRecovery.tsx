@@ -10,7 +10,7 @@ export function admissionLabels(english: boolean): Record<string,string> {
   return english ? { blocked_image:'Recovery image unavailable', blocked_size:'Snapshot exceeds limit', blocked_busy:'Maintenance in progress', blocked_low_memory:'Insufficient memory', blocked_low_disk:'Insufficient space', blocked_no_sample:'Capacity unavailable' } : { blocked_image:'缺少匹配的恢复镜像', blocked_size:'快照超过大小限制', blocked_busy:'其他维护任务执行中', blocked_low_memory:'内存不足，未执行', blocked_low_disk:'磁盘空间不足，未执行', blocked_no_sample:'无法读取容量，未执行' }
 }
 
-function NodeCapacity({id,node,english,now}:{id:string;node:Capacity;english:boolean;now:number}) {
+export function NodeCapacity({id,node,english,now}:{id:string;node:Capacity;english:boolean;now:number}) {
   const host = useSelectedResource({kind:'hosts'}, id)
   const memory = Math.floor(node.memory_bytes / mib)
   const disk = node.disk_bytes / mib / 1024

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Alert, Button, Descriptions, Drawer, Form, Input, InputNumber, Steps } from 'antd'
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useSelectedResource } from '../../shared/ui/resourcePages'
 import { Select } from '../../shared/ui/Select'
 import { createBuildConfiguration, triggerManualBuild } from './api'
 import { projectKeys } from './queries'
@@ -9,7 +10,7 @@ import { projectKeys } from './queries'
 type Values = {
   source: string; branch: string; dockerfile: string; registry: string; image: string
   platform: 'linux/amd64' | 'linux/arm64' | 'linux/amd64,linux/arm64'
-  environment: string; target: string; port: number; name: string
+  environment: string; target: string; peer?: string; port: number; name: string
 }
 
 export function QuickDeploy({project, application, title, english}: {
@@ -21,6 +22,14 @@ export function QuickDeploy({project, application, title, english}: {
   const [names,setNames] = useState<Record<string,string>>({})
   const [saved,setSaved] = useState('')
   const attempt = useRef('')
+  const first = Form.useWatch('target',form)
+  const second = Form.useWatch('peer',form)
+  const source = {kind:'targets',project} as const
+  const primary = useSelectedResource(source,second ? first : '')
+  const peer = useSelectedResource(source,second ?? '')
+  const hosts = [primary,peer].map(({data})=>data && 'connection_mode' in data &&
+    data.connection_mode==='agent' && data.status==='ready' ? data.managed_host_id : undefined)
+  const invalidPair = Boolean(second && (!hosts[0] || !hosts[1] || hosts[0]===hosts[1]))
   const client = useQueryClient()
   const navigate = useNavigate()
   const t = (zh: string,en: string) => english ? en : zh
@@ -39,7 +48,9 @@ export function QuickDeploy({project, application, title, english}: {
           timeout_seconds:1800, max_concurrency:1,
           release_runtime_spec:{ports:[{name:'http',protocol:'tcp',container_port:v.port}],
             resources:{cpu_milli:500,memory_bytes:256*1024**2},environment_keys:[]},
-          automatic_deployments:[{environment_id:v.environment,runtime_target_id:v.target}],
+          automatic_deployments:(v.peer ? [v.target,v.peer] : [v.target]).map(runtime_target_id=>({
+            environment_id:v.environment,runtime_target_id,
+          })),
         })
         id=config.id
         setSaved(id)
@@ -67,7 +78,7 @@ export function QuickDeploy({project, application, title, english}: {
       onClose={()=>{if(!submit.isPending)setOpen(false)}} closable={!submit.isPending}>
       <Form form={form}  className="od-quick" layout="vertical"
         initialValues={{branch:'main',dockerfile:'Dockerfile',platform:'linux/amd64',port:8080}}
-        onFinish={()=>{if(step===2 && !submit.isPending)submit.mutate(form.getFieldsValue())}}>
+        onFinish={()=>{if(step===2 && !invalidPair && !submit.isPending)submit.mutate(form.getFieldsValue())}}>
         <Steps size="small" current={step} items={['Git',t('部署目标','Destination'),t('确认','Review')].map(title=>({title}))}/>
         <div hidden={step!==0}>
           <Form.Item name="name" label={t('流水线名称','Pipeline name')} rules={[{required:true,whitespace:true,max:63}]}><Input placeholder="api-dev"/></Form.Item>
@@ -90,7 +101,11 @@ export function QuickDeploy({project, application, title, english}: {
           <Form.Item name="target" label={t('就绪主机','Ready Agent target')} rules={required}>
             <Select remote={{kind:'targets',project}} eligibility="readyAgent" onChange={label('target')}/>
           </Form.Item>
-          <Form.Item name="platform" label={t('镜像架构','Image platform')} rules={required}>
+          <Form.Item name="peer" label={t('第二台主机（可选）','Second host (optional)')}>
+            <Select allowClear remote={source} eligibility="readyAgent" onChange={label('peer')}/>
+          </Form.Item>
+          {invalidPair && <Alert type="warning" title={t('请选择两台不同的就绪主机。','Select two distinct ready hosts.')}/>}
+          <Form.Item name="platform"  label={t('镜像架构','Image platform')} rules={required}>
             <Select options={['linux/amd64','linux/arm64','linux/amd64,linux/arm64'].map(value=>({value,label:value}))}/>
           </Form.Item>
           <Form.Item name="port" label={t('容器端口','Container port')} rules={required}><InputNumber min={1} max={65535} precision={0}/></Form.Item>
@@ -100,7 +115,7 @@ export function QuickDeploy({project, application, title, english}: {
             {key:'name',label:t('流水线','Pipeline'),children:v.name},
             {key:'git',label:'Git',children:[names.source,v.branch,v.dockerfile].join(' · ')},
             {key:'image',label:'Registry',children:[names.registry,v.image,v.platform].join(' · ')},
-            {key:'to',label:t('发布到','Deploy to'),children:[names.environment,names.target,'TCP '+v.port].join(' · ')},
+            {key:'to',label:t('发布到','Deploy to'),children:[names.environment,names.target,...(v.peer ? [names.peer] : []),'TCP '+v.port].join(' · ')},
           ]}/>
           <Alert type="warning" title={t('将保存自动部署规则。此流水线每次构建成功后都会更新该开发环境。','Every successful build of this pipeline will deploy to this development environment.')}
             description="0.5 CPU · 256 MiB"/>
@@ -109,11 +124,11 @@ export function QuickDeploy({project, application, title, english}: {
         {submit.isError && <Alert type="error" title={submit.error.message}/>}
         <footer>
           {step>0 && !saved && <Button disabled={submit.isPending} onClick={()=>setStep(step-1)}>{t('上一步','Back')}</Button>}
-          {step<2 ? <Button key="next" type="primary" onClick={()=>{
+          {step<2 ? <Button key="next" disabled={step===1 && invalidPair} type="primary" onClick={()=>{
             void form.validateFields(step===0 ? ['name','source','branch','dockerfile','registry','image'] : ['environment','target','platform','port'])
               .then(()=>setStep(step+1)).catch(()=>undefined)
           }}>{t('下一步','Next')}</Button> :
-            <Button key="submit" type="primary" htmlType="submit" loading={submit.isPending}>
+            <Button key="submit" disabled={invalidPair} type="primary" htmlType="submit" loading={submit.isPending}>
               {saved ? t('重试构建','Retry build') : t('保存并构建部署','Save, build and deploy')}
             </Button>}
         </footer>

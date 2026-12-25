@@ -314,20 +314,20 @@ test('container actions, on-demand metrics and scoped workspace fit a phone',asy
   await expect(page.locator('.monitoring-chart-grid')).toContainText('网络接收')
 })
 
-test('Git quick deployment saves one development rule and retries the same build',async ({page})=>{
+test('Git quick deployment saves two development rules and retries the same build',async ({page})=>{
   await installAuthenticatedFixtures(page)
   const base='**/projects/project-1/'
   for(const [key,items] of Object.entries({
     'registry-credentials':[{id:'reg',name:'Demo registry',server:'registry.example.test'}],
     environments:[{id:'dev',name:'Development QA',stage:'development',application_id:'application-1'},{id:'prod',name:'Forbidden prod',stage:'production',application_id:'application-1'}],
-    'runtime-targets':[{id:'node',name:'QA Agent',connection_mode:'agent',status:'ready'}],
+    'runtime-targets':[{id:'node',name:'QA Agent',managed_host_id:'host-a',connection_mode:'agent',status:'ready'},{id:'peer',name:'Second Agent',managed_host_id:'host-b',connection_mode:'agent',status:'ready'}],
   })) await page.route(base+key+'*',route=>route.fulfill({json:{items}}))
   let created=0
   const keys:string[]=[]
   await page.route(base+'applications/application-1/build-configurations',route=>{
     if(route.request().method()!=='POST')return route.fallback()
     const body=route.request().postDataJSON() as Record<string,unknown>
-    expect(body.automatic_deployments).toEqual([{environment_id:'dev',runtime_target_id:'node'}])
+    expect(body.automatic_deployments).toEqual([{environment_id:'dev',runtime_target_id:'node'},{environment_id:'dev',runtime_target_id:'peer'}])
     expect(body.allowed_refs).toEqual(['refs/heads/main'])
     created++
     return route.fulfill({json:{id:'pipeline-qa',...body}})
@@ -345,11 +345,15 @@ test('Git quick deployment saves one development rule and retries the same build
   await wizard.locator('#name').fill('qa-demo')
   async function pick(id:string, name:string){
     await wizard.locator('#'+id).click()
-    const pop=page.locator('.ant-select-dropdown:visible').last()
+    const input = wizard.locator('#'+id)
+    await expect(input).toHaveAttribute('aria-expanded','true')
+    const list = await input.getAttribute('aria-controls')
+    const pop = page.locator(`.ant-select-dropdown:has([id="${list}"])`)
     await expect(pop.getByText(name,{exact:false}).first()).toBeVisible()
     await expect(pop).not.toContainText('Forbidden prod')
     await pop.locator('.ant-select-item-option').filter({hasText:name}).click()
-    await expect(wizard.locator('#'+id)).toHaveAttribute('aria-expanded','false')
+    await expect(input).toHaveAttribute('aria-expanded','false')
+    await expect(pop).toBeHidden()
   }
   await pick('source','Payments source')
   await pick('registry','Demo registry')
@@ -357,6 +361,9 @@ test('Git quick deployment saves one development rule and retries the same build
   await wizard.getByText('下一步').click()
   await pick('environment','Development QA')
   await pick('target','QA Agent')
+  await pick('peer','QA Agent')
+  await expect(wizard.getByRole('button',{name:'下一步'})).toBeDisabled()
+  await pick('peer','Second Agent')
   await wizard.getByText('下一步').click()
   await expect(wizard.locator('.ant-descriptions')).toContainText('Development QA')
   await wizard.getByText('保存并构建部署').click()
@@ -366,4 +373,19 @@ test('Git quick deployment saves one development rule and retries the same build
   expect(keys).toHaveLength(2)
   expect(keys[0]).toBeTruthy()
   expect(keys[1]).toBe(keys[0])
+})
+
+test('inspection prioritizes capacity incidents and filters healthy probes', async ({ page }) => {
+  await installAuthenticatedFixtures(page)
+  await page.route('**/api/v1/ops-center', route => route.fulfill({ json: {
+    updated: Math.floor(Date.now()/1000), jobs:[], next_backup:0,
+    probes:{API:0,'Free inodes':3,'Memory reserve':0},disks:{},
+  }}))
+  await page.goto('/inspection')
+  const table=page.locator('.od-checks')
+  await expect(table.locator('tbody tr').first()).toContainText('可用文件索引')
+  await expect(table).toContainText('API')
+  await page.getByRole('button',{name:'只看异常'}).click()
+  await expect(table).not.toContainText('API')
+  await expect(table).toContainText('暂缓高负载任务')
 })
