@@ -1,0 +1,12 @@
+.od-workspace-strip,.od-progress {display:flex;align-items:center;flex-wrap:wrap;gap:10px 20px;margin-block:12px;font-size:13px}
+.od-workspace-strip strong {padding-inline-start:10px;border-inline-start:3px solid #3986ed}
+.od-progress progress {flex:1;min-width:110px;height:8px;accent-color:#229b87}
+.od-quick .ant-form-item {margin-bottom:16px}
+.od-quick .ant-steps {margin-bottom:24px}
+.od-quick .ant-input-number {width:100%}
+.od-quick .ant-descriptions-item-content {overflow-wrap:anywhere}
+.od-quick footer {display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:20px}
+@media (prefers-reduced-motion:no-preference) {
+ .od-flow li[data-status=process] button {animation:od-running 2s ease-in-out infinite alternate}
+ @keyframes od-running {to {box-shadow:inset 0 0 0 2px #3986ed}}
+}

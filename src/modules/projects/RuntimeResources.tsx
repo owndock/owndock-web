@@ -83,6 +83,7 @@ export function ProjectContainers({ projectId }: { projectId: string }) {
   const [health, setHealth] = useState<RuntimeContainerHealth | ''>('')
   const [cursor, setCursor] = useState('')
   const [history, setHistory] = useState<string[]>([])
+  const [filter,setFilter] = useState('')
   const [trend,setTrend] = useState('')
   const [live,setLive] = useState(false)
   const query = useQuery({...runtimeInventoryQuery(projectId, runtimeTargetId, includeAbsent, cursor, state, health),
@@ -98,7 +99,10 @@ export function ProjectContainers({ projectId }: { projectId: string }) {
   const next = () => { if (!query.data?.next_cursor) return; setHistory((items) => [...items, cursor]); setCursor(query.data.next_cursor ?? '') }
   const previous = () => { const items = [...history]; setCursor(items.pop() ?? ''); setHistory(items) }
   const combined: ResourceQuery = { isPending: query.isPending || targets.isPending, isError: query.isError || targets.isError, error: query.error ?? targets.error, refetch: async () => { await Promise.all([query.refetch(), targets.refetch()]) } }
-  const containerRows = selectedInstanceId ? (query.data?.items ?? []).filter((item) => item.runtime_id === selectedInstanceId) : (query.data?.items ?? [])
+  const pageRows = selectedInstanceId ? (query.data?.items ?? []).filter((item) => item.runtime_id === selectedInstanceId) : (query.data?.items ?? [])
+  const term = filter.trim().toLowerCase()
+  const containerRows = term ? pageRows.filter(row =>
+    [row.name, row.runtime_id, row.container?.image_digest, row.container?.image_reference, row.runtime_target_name].some(value => value?.toLowerCase().includes(term))) : pageRows
   const actions = <Space wrap>{access.canMaintain && <ResourceControl project={projectId} targets={targets.data ?? []} english={english} />}<Select remote={{ kind: 'targets', project: projectId }} allowClear value={runtimeTargetId || undefined} onChange={(value) => selectTarget(value ?? '')} placeholder={english ? 'All runtime targets' : '全部运行目标'} style={{ minWidth: 220 }} options={(targets.data ?? []).map((item) => ({ value: item.id, label: item.name }))} />{selectedInstanceId ? <Tag closable onClose={() => setSearchParam(search, setSearch, 'instance_id', '')}>{english ? 'Instance' : '实例'} · {selectedInstanceId}</Tag> : null}<Select allowClear value={state || undefined} onChange={(value) => selectState(value ?? '')} placeholder={english ? 'All states' : '全部状态'} style={{ minWidth: 140 }} options={['created', 'running', 'paused', 'restarting', 'removing', 'exited', 'dead'].map((value) => ({ value, label: enumLabel(value, english) }))} /><Select allowClear value={health || undefined} onChange={(value) => selectHealth(value ?? '')} placeholder={english ? 'All health states' : '全部健康状态'} style={{ minWidth: 160 }} options={['healthy', 'unhealthy', 'starting', 'none'].map((value) => ({ value, label: value === 'none' ? (english ? 'No health check' : '未配置健康检查') : enumLabel(value, english) }))} /><Checkbox checked={includeAbsent} onChange={(event) => selectAbsent(event.target.checked)}>{english ? 'Include recently absent' : '包含近期已消失容器'}</Checkbox></Space>
   const summary = query.data?.summary
   return <ResourceLayout titleKey="nav.containerHealth" description="View container state, health, and runtime target." zhDescription="查看容器状态、健康情况和所属运行目标。" query={combined} actions={actions}>
@@ -117,6 +121,7 @@ export function ProjectContainers({ projectId }: { projectId: string }) {
         <Button aria-pressed={health==='unhealthy'} onClick={() => quick('','unhealthy')}>{english ? 'Unhealthy' : '不健康'}</Button>
         <Button aria-pressed={state==='exited'} onClick={() => quick('exited','')}>{english ? 'Exited' : '已退出'}</Button>
       </Space>
+      <Input.Search allowClear style={{maxWidth:280}} placeholder={english ? 'Filter this page by name, ID or image' : '筛选本页名称、ID 或镜像'} value={filter} onChange={e=>setFilter(e.target.value)} />
       <Checkbox checked={live} onChange={event=>setLive(event.target.checked)}>{english ? 'Refresh every 30s' : '每 30 秒刷新'}</Checkbox>
     </div>
     {query.isPending ? <Spin /> : !containerRows.length ? <Empty description={selectedInstanceId && query.data?.next_cursor

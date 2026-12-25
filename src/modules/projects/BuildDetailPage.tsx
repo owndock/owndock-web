@@ -125,7 +125,15 @@ export function BuildDetailPage() {
             onOk:() => approve.mutateAsync(),
           })}>{english ? 'Approve build' : '批准构建'}</Button>}
       </Space>}
-      <ol className="od-flow" aria-label={english ? 'Pipeline stages' : '流水线阶段'}>
+      <div className="od-progress" aria-live="polite">
+        <progress max={steps.length} value={steps.filter(s => s.status === 'finish').length} />
+        <strong>{steps.filter(s => s.status === 'finish').length} / {steps.length}</strong>
+        {steps.some(s => s.status === 'error' || s.status === 'process') &&
+          <Button size="small" onClick={() => selectStage(keys[steps.findIndex(s => s.status === 'error' || s.status === 'process')]!)}>
+            {english ? 'Inspect active or failed stage' : '定位当前或失败阶段'}
+          </Button>}
+      </div>
+      <ol className="od-flow"  aria-label={english ? 'Pipeline stages' : '流水线阶段'}>
         {steps.map(({title, status}, index) => {
           const key = keys[index]!
           const parallel = key.startsWith('check:') && pipeline?.rules?.[key.slice(6)]?.parallel

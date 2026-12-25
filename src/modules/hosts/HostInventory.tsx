@@ -61,16 +61,17 @@ function columns(kind: Kind, english: boolean): TableColumnsType<Resource> {
 }
 
 export function HostInventory({ hostId, english }: { hostId: string; english: boolean }) {
+  const [active, setActive] = useState('container')
   const queries = {
-    container: useInfiniteQuery(hostInventoryQuery(hostId, true, 'container')),
-    image: useInfiniteQuery(hostInventoryQuery(hostId, true, 'image')),
-    network: useInfiniteQuery(hostInventoryQuery(hostId, true, 'network')),
-    volume: useInfiniteQuery(hostInventoryQuery(hostId, true, 'volume')),
+    container: useInfiniteQuery(hostInventoryQuery(hostId, active === 'container', 'container')),
+    image: useInfiniteQuery(hostInventoryQuery(hostId, active === 'image', 'image')),
+    network: useInfiniteQuery(hostInventoryQuery(hostId, active === 'network', 'network')),
+    volume: useInfiniteQuery(hostInventoryQuery(hostId, active === 'volume', 'volume')),
   }
   return <Card className="control-card host-inventory" title={english ? 'Runtime resources' : '运行资源'}
-    extra={<Button icon={<RefreshCw size={14} />} loading={Object.values(queries).some(q => q.isFetching)}
-      onClick={() => void Promise.all(Object.values(queries).map(q => q.refetch()))}>{english ? 'Refresh' : '刷新'}</Button>}>
-    <Tabs items={categories.map(([kind, Icon, zh, en]) => {
+    extra={<Button icon={<RefreshCw size={14} />} loading={queries[active as Kind].isFetching}
+      onClick={() => void queries[active as Kind].refetch()}>{english ? 'Refresh' : '刷新'}</Button>}>
+    <Tabs activeKey={active} onChange={setActive} items={categories.map(([kind, Icon, zh, en]) => {
       const query = queries[kind]
       const rows = query.data?.pages.flatMap(page => page.items).filter(item => item.kind === kind && item.presence === 'present') ?? []
       const count = query.data ? String(countInventory(rows)[kind]) + (query.hasNextPage ? '+' : '') : '—'

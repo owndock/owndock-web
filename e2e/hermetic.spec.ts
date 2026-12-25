@@ -1293,9 +1293,11 @@ test('uses a single login and displays recent build outcomes for the selected pr
 
 test('host inventory separates resource types, searches and cursors without overlapping host cards', async ({ page }) => {
   await installAuthenticatedFixtures(page)
+  const requestedKinds:string[]=[]
   await page.route('**/managed-hosts/host-1/runtime-inventory?*', async route => {
     const params = new URL(route.request().url()).searchParams
     const kind = params.get('kind')
+    requestedKinds.push(kind ?? '')
     const second = params.has('cursor')
     const row = {
       kind, presence: 'present', name: kind + (second ? '-second' : '-first'), observation_id: kind + String(second),
@@ -1310,6 +1312,7 @@ test('host inventory separates resource types, searches and cursors without over
   const card = page.locator('.host-inventory')
   const list = card.getByRole('tabpanel')
   await expect(list).toContainText('container-first')
+  expect(requestedKinds).toEqual(['container'])
   await list.getByRole('textbox').fill('container')
   await card.getByRole('tab', { name: /镜像/ }).click()
   await expect(list).toContainText('api:stable')

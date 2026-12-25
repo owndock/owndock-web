@@ -1,6 +1,7 @@
 import '../../design-system/business.css'
 import '../../design-system/console21.css'
 import '../../design-system/console22.css'
+import '../../design-system/console23.css'
 import { opsPages } from '../../modules/hosts/opsNavigation'
 import { ProjectPicker } from './ProjectPicker'
 import { useSelectedResource } from '../../shared/ui/resourcePages'
@@ -109,10 +110,9 @@ function WorkspaceShell({ scope }: { scope: string }) {
     group('CI/CD', [
       link('cicd', Workflow, t('nav.cicd')),
       local('build-configurations', Workflow, t('nav.pipelines')),
-      local('repositories', GitBranch, t('nav.repositories')),
       local('builds', Hammer, t('nav.builds')),
-    ]),
-    group(english ? 'Images' : '镜像中心', [
+      local('repositories', GitBranch, t('nav.repositories')),
+
       local('registry', Boxes, t('nav.registry')),
       local('artifacts', PackageCheck, t('nav.artifacts')),
     ]),

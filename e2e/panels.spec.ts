@@ -313,3 +313,57 @@ test('container actions, on-demand metrics and scoped workspace fit a phone',asy
   await page.getByText('资源趋势',{exact:true}).click()
   await expect(page.locator('.monitoring-chart-grid')).toContainText('网络接收')
 })
+
+test('Git quick deployment saves one development rule and retries the same build',async ({page})=>{
+  await installAuthenticatedFixtures(page)
+  const base='**/projects/project-1/'
+  for(const [key,items] of Object.entries({
+    'registry-credentials':[{id:'reg',name:'Demo registry',server:'registry.example.test'}],
+    environments:[{id:'dev',name:'Development QA',stage:'development',application_id:'application-1'},{id:'prod',name:'Forbidden prod',stage:'production',application_id:'application-1'}],
+    'runtime-targets':[{id:'node',name:'QA Agent',connection_mode:'agent',status:'ready'}],
+  })) await page.route(base+key+'*',route=>route.fulfill({json:{items}}))
+  let created=0
+  const keys:string[]=[]
+  await page.route(base+'applications/application-1/build-configurations',route=>{
+    if(route.request().method()!=='POST')return route.fallback()
+    const body=route.request().postDataJSON() as Record<string,unknown>
+    expect(body.automatic_deployments).toEqual([{environment_id:'dev',runtime_target_id:'node'}])
+    expect(body.allowed_refs).toEqual(['refs/heads/main'])
+    created++
+    return route.fulfill({json:{id:'pipeline-qa',...body}})
+  })
+  await page.route(base+'builds',route=>{
+    if(route.request().method()!=='POST')return route.fallback()
+    const body=route.request().postDataJSON() as {build_configuration_id:string;idempotency_key:string}
+    expect(body.build_configuration_id).toBe('pipeline-qa')
+    keys.push(body.idempotency_key)
+    return keys.length===1 ? route.fulfill({status:409,json:{error:{code:'conflict',message:'try again'}}}) : route.fulfill({json:{id:'build-1'}})
+  })
+  await page.goto('/projects/project-1/build-configurations?application_id=application-1')
+  await page.getByRole('button',{name:'Git 快速部署'}).click()
+  const wizard=page.locator('.od-quick')
+  await wizard.locator('#name').fill('qa-demo')
+  async function pick(id:string, name:string){
+    await wizard.locator('#'+id).click()
+    const pop=page.locator('.ant-select-dropdown:visible').last()
+    await expect(pop.getByText(name,{exact:false}).first()).toBeVisible()
+    await expect(pop).not.toContainText('Forbidden prod')
+    await pop.locator('.ant-select-item-option').filter({hasText:name}).click()
+    await expect(wizard.locator('#'+id)).toHaveAttribute('aria-expanded','false')
+  }
+  await pick('source','Payments source')
+  await pick('registry','Demo registry')
+  await wizard.locator('#image').fill('registry.example.test/team/api')
+  await wizard.getByText('下一步').click()
+  await pick('environment','Development QA')
+  await pick('target','QA Agent')
+  await wizard.getByText('下一步').click()
+  await expect(wizard.locator('.ant-descriptions')).toContainText('Development QA')
+  await wizard.getByText('保存并构建部署').click()
+  await wizard.getByText('重试构建').click()
+  await expect(page).toHaveURL(/builds\/build-1/)
+  expect(created).toBe(1)
+  expect(keys).toHaveLength(2)
+  expect(keys[0]).toBeTruthy()
+  expect(keys[1]).toBe(keys[0])
+})

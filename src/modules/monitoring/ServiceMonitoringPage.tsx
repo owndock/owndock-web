@@ -75,6 +75,7 @@ export function ServiceMonitoringPage() {
       <Link to={resourcePath(projectID, 'application-routes', scope)}>{english ? 'Access addresses' : '访问地址'}</Link>
       <Link to={resourcePath(projectID, 'deployments', scope)}>{english ? 'Deployments' : '部署记录'}</Link>
       <Link to={resourcePath(projectID, 'build-configurations', { application_id: serviceId })}>CI/CD</Link>
+      <Link to={resourcePath(projectID, 'builds', { application_id: serviceId })}>{english ? 'Build history' : '构建历史'}</Link>
       <Link to={withQuery('/logs', { project_id: projectID, ...scope })}>{english ? 'Logs' : '日志'}</Link>
     </Space>}
     {!projectID ? <DataSourceNotice kind="unavailable" title={english ? 'Select a project first' : '请先选择项目'} detail={english ? 'Open a service from the monitoring list to view its details.' : '请从监控列表选择服务，进入服务详情。'} />
@@ -87,7 +88,12 @@ export function ServiceMonitoringPage() {
     <section className="telemetry-metrics"><Metric label={english ? 'Average CPU' : '平均 CPU'} value={formatMetric(latestMetricValue(cpuSeries), (value) => `${value.toFixed(1)}%`)} /><Metric label={english ? 'Memory' : '内存'} value={formatMetric(latestMetricValue(memorySeries), (value) => formatBytes(value, locale))} /><Metric label={english ? 'Network I/O' : '网络 I/O'} value={formatMetric(combinedLatestMetricValue(networkReceiveSeries, networkTransmitSeries), (value) => `${formatBytes(value, locale)}/s`)} /><Metric label={english ? 'Verified instances' : '已验证实例'} value={data ? data.instances.length.toLocaleString(locale) : '—'} /></section>
 
     {data ? <>
-      <section className="od-release-bar" aria-label={english ? 'Deployment summary' : '部署摘要'}>
+      <div className="od-workspace-strip">
+        <strong>{query.environment_id ? environmentNames.get(query.environment_id) ?? (english ? 'Selected environment' : '所选环境') : (english ? 'All environments' : '全部环境')}</strong>
+        <span>{english ? 'Active instances' : '运行中实例'} · {data.instances.filter(row => row.state === 'running').length} / {data.instances.length}</span>
+        <span>{english ? 'Failed deployments in view' : '当前列表失败部署'} · {data.deployments.filter(row => row.status === 'failed').length}</span>
+      </div>
+      <section className="od-release-bar"  aria-label={english ? 'Deployment summary' : '部署摘要'}>
         <div><small>{english ? 'Most recently updated deployment' : '最近更新的部署'}</small>
           {latest ? <Space wrap><Tag color={deploymentColor(latest.status)}>{enumLabel(latest.status,english)}</Tag>
             <strong>{releaseNames.get(latest.release_id) ?? (english ? 'Release unavailable' : '版本信息不可用')}</strong>
