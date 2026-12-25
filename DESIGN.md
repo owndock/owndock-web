@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: OwnDock Console
-description: 自托管应用交付与运维控制台 UI 2.3
+description: 自托管应用交付与运维控制台 UI 2.4
 colors:
   dark:
     canvas: "#090E1A"
@@ -188,3 +188,7 @@ components:
 ## Do's and Don'ts
 
 键盘焦点始终可见。不要用模拟趋势填充空状态。不要通过隐藏页面横向溢出来掩盖布局错误。更新规范后运行 npm run design:generate，再运行 npm run build 和浏览器回归。
+
+## UI 2.4
+
+应用工作台保留应用、环境与时间范围。概览、版本、部署、入口、实例和日志各自独立，浏览器返回可恢复分区。流水线同时使用文字、图形和颜色表示状态，阶段展示已加载日志条数与最近记录时间。构建趋势按时间从左至右排列，统计范围为筛选后最近 20 次。

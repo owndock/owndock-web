@@ -1,0 +1,36 @@
+/* Workspace navigation and delivery activity */
+.service-monitoring-page .od-app-actions,.od-run-history,.od-app-sections {
+  border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:8px;
+}
+.service-monitoring-page .od-app-actions {gap:8px 12px;max-width:100%}
+.od-app-actions a {font-weight:500}
+.od-app-sections {display:flex;flex-wrap:wrap;gap:6px}
+.od-app-sections button {
+  background:transparent;border:1px solid transparent;justify-content:center;
+  padding:9px 12px;min-height:40px;width:auto;height:auto;flex:1 1 138px;gap:8px;
+}
+.od-app-sections button[aria-pressed=true] {background:var(--accent-bg);color:var(--accent);border-color:var(--accent)}
+.od-app-sections button strong {font-size:12px;color:inherit;background:var(--soft);padding:2px 7px;border-radius:12px}
+.od-app-sections button svg {flex:none}
+.service-monitoring-page [id^=workspace-],#pipeline-map {scroll-margin-top:90px}
+#workspace-overview {min-width:0;display:grid;gap:16px}
+.od-run-history {display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:16px 20px}
+.od-run-history>div:first-child {display:grid;gap:6px}
+.od-run-history small,.od-flow small {color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.od-run-links {display:flex;flex:1 1 350px;min-width:0;gap:5px;flex-wrap:wrap}
+.od-run-links a {display:grid;text-align:center;gap:4px;flex:1 0 28px;max-width:54px;--signal:var(--accent)}
+.od-run-links [data-run=succeeded] {--signal:var(--good)}
+.od-run-links [data-run=failed] {--signal:var(--danger)}
+.od-run-links [data-run=canceled] {--signal:var(--muted)}
+.od-run-links span {font-weight:700;font-size:16px;line-height:30px;border-radius:6px;color:var(--signal);background:color-mix(in srgb,var(--signal) 11%,var(--surface));border-bottom:3px solid var(--signal)}
+.od-run-links a:is(:hover,:focus-visible) span {outline:2px solid var(--signal)}
+.od-flow button {gap:8px;justify-content:flex-start;padding:14px}
+.od-flow button small {margin-top:auto}
+.od-flow li[data-status=process] button {background:var(--accent-bg)}
+.od-flow button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--accent)}
+.od-flow button strong {overflow-wrap:anywhere;text-align:start}
+@media (max-width:600px) {
+ .od-app-sections button {flex-basis:42%;padding:8px 4px}
+ .od-run-history {padding:12px}
+ .od-flow {grid-template-columns:repeat(2,minmax(0,1fr))}
+}

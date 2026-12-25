@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { buildDuration, destinationRuns, historyRows, pipelineStages } from './pipeline'
+import { buildDuration, destinationRuns, historyRows, pipelineStages, stageActivity } from './pipeline'
 
 it('does not report deployment success until every target succeeds', () => {
   for (const [states, result] of [
@@ -42,4 +42,16 @@ it('marks skipped conditions separately and tracks interleaved check outcomes', 
   const rows = pipelineStages('succeeded', undefined, 0, [], true, ['lint','test','docs'],
     ['check lint started','check test started','check test passed','check lint retry 1','check lint passed','check docs skipped'])
   expect(rows[4]).toEqual({title:'docs · Skipped',status:'finish'})
+})
+
+it('keeps parallel check activity and build output separate',()=>{
+  const activity=stageActivity([
+    {stage:'check',message:'check test started',created_at:'a'},
+    {stage:'check',message:'[test] output',created_at:'b'},
+    {stage:'check',message:'[test2] output',created_at:'c'},
+    {stage:'build',message:'[test] image',created_at:'d'},
+  ])
+  expect(activity.get('check:test')).toEqual({count:2,last:'b'})
+  expect(activity.get('check')?.count).toBe(3)
+  expect(activity.get('build')?.count).toBe(1)
 })

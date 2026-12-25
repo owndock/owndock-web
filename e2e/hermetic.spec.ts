@@ -694,11 +694,20 @@ test('preserves exact service evidence across delivery, logs, containers, and Tr
   await expect.poll(() => requests.at(-1)?.get('from')).toBe('2026-10-02T07:00:00.000Z')
   await expect.poll(() => requests.at(-1)?.get('to')).toBe('2026-10-02T08:00:00.000Z')
 
+  const section = (name:string) => page.locator('.od-app-sections button').filter({hasText:name}).click()
+  await expect(page).toHaveURL(/view=logs/)
+  await expect(page.locator('.monitoring-chart-grid')).toHaveCount(0)
+  await section('发布版本')
   await expect(page.getByRole('link', { name: '打开 Release payments/api@aaaaaaaaaaaa', exact: true })).toHaveAttribute('href', '/projects/project-1/releases?application_id=application-1&release_id=release-1')
-  await expect(page.locator('a[href="/projects/project-1/deployments?application_id=application-1&deployment_id=deployment-1"]')).toHaveCount(2)
+  await section('部署')
+  await expect(page.locator('a[href="/projects/project-1/deployments?application_id=application-1&deployment_id=deployment-1"]')).toHaveCount(1)
   await expect(page.locator('a[href="/projects/project-1/environments?application_id=application-1&environment_id=environment-1"]').first()).toHaveText('Production')
   await expect(page.locator('a[href="/projects/project-1/runtime-targets?runtime_target_id=target-1"]').first()).toHaveText('Primary target')
+  await section('访问入口')
+  await expect(page.locator('a[href="/projects/project-1/deployments?application_id=application-1&deployment_id=deployment-1"]')).toHaveCount(1)
+  await section('实例')
   await expect(page.locator('a[href="/projects/project-1/containers?runtime_target_id=target-1&instance_id=instance-1"]')).toHaveCount(1)
+  await section('关联日志')
   await expect(page.locator('a[href="/traces/0123456789abcdef?project_id=project-1&from=2026-10-02T07%3A00%3A00.000Z&to=2026-10-02T08%3A00%3A00.000Z"]')).toHaveCount(1)
 
   await page.getByRole('combobox', { name: '应用环境' }).click()
@@ -1087,6 +1096,7 @@ test('filters Git builds, distinguishes partial delivery and searches stage logs
   const stage = page.locator('.od-flow button').filter({hasText:'构建镜像'})
   await stage.click()
   await expect(stage).toHaveAttribute('aria-pressed','true')
+  await expect(stage).toContainText('1 条日志')
   await expect(page.locator('#pipeline-logs')).toBeInViewport()
   await expect(page.getByText('fetch refs')).toHaveCount(0)
   await expect(page.getByText('build finished')).toBeVisible()
@@ -1094,6 +1104,8 @@ test('filters Git builds, distinguishes partial delivery and searches stage logs
   await expect(input).toHaveValue('ABCDEF')
   await page.getByText('清空筛选').click()
   await expect(page.getByText('构建历史 · 2')).toBeVisible()
+  await expect(page.locator('.od-run-links a')).toHaveCount(2)
+  await expect(page.locator('.od-run-history')).toContainText('50%')
 })
 
 test('previews oldest eligible registry tags without removing protected tags', async ({ page }) => {

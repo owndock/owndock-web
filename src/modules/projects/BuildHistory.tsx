@@ -13,8 +13,10 @@ export function BuildHistory({ projectId, builds, applications, english }: {
 }) {
   const [filters, setFilters] = useSearchParams()
   const rows = historyRows(builds, filters)
-  const pending = builds.filter(b => b.status === 'queued' && b.configuration_snapshot.pipeline?.approval && !b.approved_by)
+  const pending = rows.filter(b => b.status === 'queued' && b.configuration_snapshot.pipeline?.approval && !b.approved_by)
   const latest = rows[0]
+  const samples = rows.slice(0,20).reverse()
+  const completed = samples.filter(b=>b.status==='failed'||b.status==='succeeded')
   const succeeded = rows.filter(row => row.status === 'succeeded').length
   const failed = rows.filter(row => row.status === 'failed').length
   const running = rows.filter(row => !['succeeded', 'failed', 'canceled'].includes(row.status)).length
@@ -47,6 +49,17 @@ export function BuildHistory({ projectId, builds, applications, english }: {
       <Button disabled={!filters.size} onClick={() => setFilters({}, { replace: true })}>{english ? 'Clear filters' : '清空筛选'}</Button>
     </div>
     {latest && <>
+      <section className="od-run-history" aria-label={english?'Recent builds':'近期构建'}>
+        <div><strong>{english?'Recent builds':'近期构建'} · {samples.length}</strong>
+          <small>{english?'Success rate (finished builds)':'成功率（仅成功和失败）'} {completed.length?Math.round(completed.filter(b=>b.status==='succeeded').length*100/completed.length)+'%':'—'}</small></div>
+        <div className="od-run-links">{samples.map((run,i)=>{
+          const label=[appName(run),run.revision.commit_sha.slice(0,8),enumLabel(run.status,english),buildDuration(run.started_at,run.finished_at)].join(' · ')
+          return <Link key={run.id} to={detail(run)} title={label} aria-label={label} data-run={run.status}>
+            <span>{run.status==='succeeded'?'✓':run.status==='failed'?'×':run.status==='canceled'?'−':'…'}</span>
+            <small>{i+1}</small>
+          </Link>
+        })}</div>
+      </section>
       <Space className="build-latest" wrap>
         <Typography.Text strong>{english ? 'Latest match' : '最近一次构建'}</Typography.Text>
         <Link to={detail(latest)}>{appName(latest)} · {latest.revision.ref.replace(/^refs\/(heads|tags)\//, '')} · {latest.revision.commit_sha.slice(0, 8)}</Link>

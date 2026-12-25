@@ -254,6 +254,7 @@ test('fresh installation covers bootstrap, core resources, session revocation, a
   await serviceRow.click()
   await expect(page).toHaveURL(new RegExp(`/monitoring/services/${application.id}`))
   await expect(page.getByRole('heading', { name: application.name })).toBeVisible()
+  await page.locator('.od-app-sections button').filter({hasText:'实例'}).click()
   await expect(page.getByText('运行实例与资源', { exact: true })).toBeVisible()
 
   await page.getByRole('menuitem', { name: '模板管理', exact: true }).click()

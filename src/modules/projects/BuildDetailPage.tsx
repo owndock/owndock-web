@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { approveBuild, cancelBuild, readBuildLogs, retryBuild } from './api'
-import { buildDuration, destinationRuns, pipelineStages } from './pipeline'
+import { buildDuration, destinationRuns, pipelineStages, stageActivity } from './pipeline'
 import { applicationsQuery, buildQuery, deploymentsQuery, environmentsQuery, targetsQuery } from './queries'
 import { useProjectAccess } from './access'
 import { formatReleaseReference } from './releaseReference'
@@ -82,6 +82,7 @@ export function BuildDetailPage() {
     const values = logs.data?.pages.flatMap((page) => page.items) ?? []
     return [...new Map(values.map((entry) => [entry.sequence, entry])).values()].sort((left, right) => left.sequence - right.sequence)
   }, [logs.data])
+  const activity = useMemo(() => stageActivity(entries), [entries])
   const stages = english ? { system: 'System', checkout: 'Checkout', check: 'Checks', build: 'Build', push: 'Push', release: 'Release' } : { system: '系统', checkout: '拉取代码', check: '流水线检查', build: '构建镜像', push: '推送镜像', release: '发布' }
   const needle = keyword.trim().toLowerCase()
   const visible = entries.filter(e => (!stage || e.stage === stage || (e.stage === 'check' && stage.startsWith('check:') &&
@@ -133,14 +134,19 @@ export function BuildDetailPage() {
             {english ? 'Inspect active or failed stage' : '定位当前或失败阶段'}
           </Button>}
       </div>
-      <ol className="od-flow"  aria-label={english ? 'Pipeline stages' : '流水线阶段'}>
+      <ol id="pipeline-map" tabIndex={-1} className="od-flow"  aria-label={english ? 'Pipeline stages' : '流水线阶段'}>
         {steps.map(({title, status}, index) => {
           const key = keys[index]!
+          const summary = activity.get(key)
           const parallel = key.startsWith('check:') && pipeline?.rules?.[key.slice(6)]?.parallel
           return <li key={key} data-status={status}>
             <button type="button" aria-pressed={stage === key} onClick={() => selectStage(key)}>
               <span>{String(index + 1).padStart(2, '0')} · {labels[status]}{parallel && (english ? ' · Parallel' : ' · 并行')}</span>
               <strong>{title}</strong>
+              <small>{key==='release' && automatic
+                ? (english ? 'Deployed ' : '已部署 ') + linked.filter(d=>d.status==='succeeded').length+'/'+rules.length
+                : summary ? <>{summary.count}{english?' logs':' 条日志'} · <time dateTime={summary.last}>{Number.isFinite(Date.parse(summary.last)) ? new Date(summary.last).toLocaleTimeString(english?'en-GB':'zh-CN',{hour12:false}) : '—'}</time></>
+                : english ? 'No logs yet' : '暂无日志'}</small>
             </button>
           </li>
         })}
@@ -181,7 +187,13 @@ export function BuildDetailPage() {
             ...(item?.configuration_snapshot.pipeline?.checks ?? []).map(name => ({value:'check:'+name,label:stages.check+' · '+name}))]} />
         {stage?.startsWith('check:') && <Button loading={exportCheck.isPending} onClick={() => exportCheck.mutate(stage.slice(6))}>{english ? 'Download check log' : '下载阶段日志'}</Button>}
         <Input allowClear aria-label={english ? 'Search logs' : '搜索日志'} placeholder={english ? 'Search loaded logs' : '搜索已加载的日志'} value={keyword} onChange={e => setKeyword(e.target.value)} />
-        <Typography.Text type="secondary">{english ? 'Latest 2,000 matches' : '最近 2000 条匹配日志'}</Typography.Text>
+        <Typography.Text type="secondary">{english ? 'Showing' : '当前显示'} {visible.length} / {entries.length}{english ? ' loaded lines · latest 2,000 matches' : ' 条已加载日志 · 最多显示最近 2000 条'}</Typography.Text>
+        {(stage || keyword) && <Button size="small" onClick={()=>{setStage(undefined);setKeyword('')}}>{english?'All logs':'全部日志'}</Button>}
+        {item && <Button size="small" onClick={()=>{
+          const map=document.getElementById('pipeline-map')
+          map?.focus({preventScroll:true})
+          map?.scrollIntoView({block:'start'})
+        }}>{english?'Back to stages':'返回流水线阶段'}</Button>}
       </Space>
       <div className="build-log-output" tabIndex={0} role="region" aria-label={english ? 'Build log output' : '构建日志内容'} data-wrap={wrapLines}>{visible.map((entry) => <div key={entry.sequence}><Typography.Text className="log-prefix">{String(entry.sequence).padStart(5, '0')} [{stages[entry.stage]}]</Typography.Text> <span>{entry.message}</span></div>)}{!logs.isPending && visible.length === 0 && <Empty description={logs.isError ? logs.error.message : (english ? 'No matching logs' : '暂无匹配日志')} />}</div></Card>
   </div>

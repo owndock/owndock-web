@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { Alert, Button, Card, Empty, Segmented, Space, Table, Tag, Typography } from 'antd'
 import { Select } from '../../shared/ui/Select'
-import { ArrowLeft, ExternalLink, RefreshCw } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { ArrowLeft, ExternalLink, RefreshCw, Activity, Boxes, Layers, Network, ScrollText, Rocket } from 'lucide-react'
+import { useEffect, useRef, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
@@ -26,7 +26,10 @@ export function ServiceMonitoringPage() {
   const locale = english ? 'en-US' : 'zh-CN'
   const [search, setSearch] = useSearchParams()
   const projectID = search.get('project_id') ?? ''
-  const query = useMemo(() => serviceOverviewQueryFromSearch(search), [search])
+  const queryKey = new URLSearchParams(search)
+  queryKey.delete('view')
+  const queryString = queryKey.toString()
+  const query = useMemo(() => serviceOverviewQueryFromSearch(new URLSearchParams(queryString)), [queryString])
   const rolling = search.get('range') !== 'custom'
   const result = useQuery(serviceOverviewQuery(projectID, serviceId, query, rolling, rolling ? () => serviceOverviewQueryFromSearch(search) : undefined))
   const data = result.data
@@ -50,6 +53,17 @@ export function ServiceMonitoringPage() {
   const targetNames = useMemo(() => new Map((data?.runtime_targets ?? []).map((item) => [item.id, item.name])), [data?.runtime_targets])
   const releaseNames = useMemo(() => new Map((data?.releases ?? []).map((item) => [item.id, formatReleaseReference(item.image_digest, english)])), [data?.releases, english])
   const scope = { application_id: serviceId, environment_id: query.environment_id }
+  const panel = search.get('view') ?? 'overview'
+  const view = ['versions','deploys','instances','endpoints','logs'].includes(panel) ? panel : 'overview'
+  const overview = view === 'overview'
+  const pendingFocus = useRef<string | null>(null)
+  useEffect(() => {
+    if (pendingFocus.current !== view || !data) return
+    pendingFocus.current = null
+    const target = document.getElementById('workspace-' + view)
+    target?.focus({preventScroll:true})
+    if (target && target.getBoundingClientRect().top > window.innerHeight - 100) target.scrollIntoView({block:'start'})
+  }, [view, data])
   const setRange = (range: MetricsRange) => {
     const next = new URLSearchParams(search)
     next.set('range', range)
@@ -85,7 +99,7 @@ export function ServiceMonitoringPage() {
             : <DataSourceNotice kind="live" title={english ? 'Live service overview' : '真实服务详情'} detail={data?.truncated ? (english ? 'One or more resource collections reached the response cap.' : '一个或多个资源集合已达到响应上限。') : undefined} />}
     {result.isError ? <Alert showIcon type="error" title={result.error.message} action={<Button onClick={() => void result.refetch()}>{english ? 'Retry' : '重试'}</Button>} /> : null}
 
-    <section className="telemetry-metrics"><Metric label={english ? 'Average CPU' : '平均 CPU'} value={formatMetric(latestMetricValue(cpuSeries), (value) => `${value.toFixed(1)}%`)} /><Metric label={english ? 'Memory' : '内存'} value={formatMetric(latestMetricValue(memorySeries), (value) => formatBytes(value, locale))} /><Metric label={english ? 'Network I/O' : '网络 I/O'} value={formatMetric(combinedLatestMetricValue(networkReceiveSeries, networkTransmitSeries), (value) => `${formatBytes(value, locale)}/s`)} /><Metric label={english ? 'Verified instances' : '已验证实例'} value={data ? data.instances.length.toLocaleString(locale) : '—'} /></section>
+    {overview && <section className="telemetry-metrics"><Metric label={english ? 'Average CPU' : '平均 CPU'} value={formatMetric(latestMetricValue(cpuSeries), (value) => `${value.toFixed(1)}%`)} /><Metric label={english ? 'Memory' : '内存'} value={formatMetric(latestMetricValue(memorySeries), (value) => formatBytes(value, locale))} /><Metric label={english ? 'Network I/O' : '网络 I/O'} value={formatMetric(combinedLatestMetricValue(networkReceiveSeries, networkTransmitSeries), (value) => `${formatBytes(value, locale)}/s`)} /><Metric label={english ? 'Verified instances' : '已验证实例'} value={data ? data.instances.length.toLocaleString(locale) : '—'} /></section>}
 
     {data ? <>
       <div className="od-workspace-strip">
@@ -110,21 +124,29 @@ export function ServiceMonitoringPage() {
       </section>
       <nav className="od-app-sections" aria-label={english ? 'Application sections' : '应用分区'}>
         {([
-          ['versions', english ? 'Releases' : '发布版本', data.releases.length],
-          ['deploys', english ? 'Deployments' : '部署', data.deployments.length],
-          ['endpoints', english ? 'Endpoints' : '访问入口', data.endpoints.length],
-          ['instances', english ? 'Instances' : '实例', data.instances.length],
-          ['logs', english ? 'Related logs' : '关联日志', '↘'],
-        ] as const).map(([id, label, value]) => <button type="button" key={id}
+          ['overview', english ? 'Overview' : '概览', null, Activity],
+          ['versions', english ? 'Releases' : '发布版本', data.releases.length, Layers],
+          ['deploys', english ? 'Deployments' : '部署', data.deployments.length, Rocket],
+          ['endpoints', english ? 'Endpoints' : '访问入口', data.endpoints.length, Network],
+          ['instances', english ? 'Instances' : '实例', data.instances.length, Boxes],
+          ['logs', english ? 'Related logs' : '关联日志', null, ScrollText],
+        ] as const).map(([id, label, value, Icon]) => <button type="button" key={id}
+          aria-pressed={view===id}
           onClick={() => {
-            const target = document.getElementById('workspace-' + id)
-            target?.focus({preventScroll:true})
-            target?.scrollIntoView({block:'start'})
+            const next = new URLSearchParams(search)
+            if (id==='overview') next.delete('view')
+            else next.set('view',id)
+            if (view === id) {
+              document.getElementById('workspace-' + id)?.focus()
+              return
+            }
+            pendingFocus.current = id
+            setSearch(next, {preventScrollReset:true})
           }}>
-          <span>{label}</span><strong>{value}</strong>
+          <Icon size={16} aria-hidden /><span>{label}</span>{value!==null && <strong>{value}</strong>}
         </button>)}
       </nav>
-      <div className="od-chart-tools">
+      {overview && <section id="workspace-overview" tabIndex={-1}><div className="od-chart-tools">
         <Segmented value={chartMode} onChange={setChartMode} options={[
           {value:'traffic',label:english ? 'Requests & latency' : '请求与延迟'},
           {value:'resources',label:english ? 'Resource trends' : '资源趋势'},
@@ -150,9 +172,11 @@ export function ServiceMonitoringPage() {
           </Card>
         })}
       </div>
-      <Card tabIndex={-1} id="workspace-versions" className="control-card" title={english ? 'Releases and deployment markers' : '版本与部署标记'}>
-        <Space wrap>{data.releases.slice(0, 8).map((release, index) => <Link key={release.id} aria-label={`${english ? 'Open Release' : '打开 Release'} ${formatReleaseReference(release.image_digest, english)}`} to={resourcePath(projectID, 'releases', { application_id: serviceId, release_id: release.id })}><Tag className="service-evidence-tag" color={index === 0 ? 'blue' : 'default'}>{formatReleaseReference(release.image_digest, english)}</Tag></Link>)}{data.releases.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={english ? 'No Releases' : '暂无版本'} /> : null}</Space>
-        <div tabIndex={-1} id="workspace-deploys"><Table size="small" rowKey="id" dataSource={data.deployments.slice(0, 20)} pagination={false} scroll={{ x: 850 }} columns={[
+      </section>}
+      {view==='versions' && <Card tabIndex={-1} id="workspace-versions" className="control-card" title={english ? 'Releases' : '发布版本'}>
+        <Space wrap>{data.releases.map((release, index) => <Link key={release.id} aria-label={`${english ? 'Open Release' : '打开 Release'} ${formatReleaseReference(release.image_digest, english)}`} to={resourcePath(projectID, 'releases', { application_id: serviceId, release_id: release.id })}><Tag className="service-evidence-tag" color={index === 0 ? 'blue' : 'default'}>{formatReleaseReference(release.image_digest, english)}</Tag></Link>)}{data.releases.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={english ? 'No Releases' : '暂无版本'} /> : null}</Space>
+      </Card>}
+      {view==='deploys' && <Card tabIndex={-1} id="workspace-deploys" className="control-card" title={english ? 'Deployments' : '部署记录'}><Table size="small" rowKey="id" dataSource={data.deployments} pagination={{pageSize:10,hideOnSinglePage:true}} scroll={{ x: 850 }} columns={[
           { title: english ? 'Deployment' : '部署', dataIndex: 'id', render: (value: string) => <EvidenceLink to={resourcePath(projectID, 'deployments', { application_id: serviceId, deployment_id: value })}>{value}</EvidenceLink> },
           { title: english ? 'Release' : '发布版本', dataIndex: 'release_id', render: (value: string) => <EvidenceLink to={resourcePath(projectID, 'releases', { application_id: serviceId, release_id: value })}>{releaseNames.get(value) ?? (english ? 'Release information unavailable' : '发布版本信息不可用')}</EvidenceLink> },
           { title: english ? 'Environment' : '环境', dataIndex: 'environment_id', render: (value: string) => <EvidenceLink to={resourcePath(projectID, 'environments', { application_id: serviceId, environment_id: value })}>{environmentNames.get(value) ?? (english ? 'Unavailable environment' : '环境不可用')}</EvidenceLink> },
@@ -160,18 +184,18 @@ export function ServiceMonitoringPage() {
           { title: english ? 'Operation' : '操作', dataIndex: 'operation', render: (value: string) => enumLabel(value, english) }, { title: english ? 'Status' : '状态', dataIndex: 'status', render: (value: string) => <Tag color={deploymentColor(value)}>{enumLabel(value, english)}</Tag> },
           { title: english ? 'Updated' : '更新时间', dataIndex: 'updated_at', render: formatAppDateTime },
           { title: english ? 'Logs' : '日志', render: (_, row) => <EvidenceLink to={withQuery('/logs', { project_id: projectID, application_id: serviceId, deployment_id: row.id, from: data.logs.from, to: data.logs.to })}>{english ? 'View logs' : '查看日志'}</EvidenceLink> },
-        ]} /></div>
-      </Card>
+        ]} />
+      </Card>}
 
-      <Card tabIndex={-1} id="workspace-endpoints" className="control-card" title={english ? 'Managed endpoints' : '访问地址'}><Table size="small" rowKey="id" dataSource={data.endpoints} pagination={false} locale={{ emptyText: <Empty description={english ? 'No managed endpoints for this service' : '该服务暂无访问地址'} /> }} columns={[
+      {(view==='endpoints') && <Card tabIndex={-1} id="workspace-endpoints" className="control-card" title={english ? 'Managed endpoints' : '访问地址'}><Table size="small" rowKey="id" dataSource={data.endpoints} pagination={false} locale={{ emptyText: <Empty description={english ? 'No managed endpoints for this service' : '该服务暂无访问地址'} /> }} columns={[
         { title: english ? 'Hostname' : '主机名', dataIndex: 'hostname', render: (value: string, row) => <a href={`${row.tls_mode === 'automatic' ? 'https' : 'http'}://${value}`} target="_blank" rel="noreferrer">{value} <ExternalLink size={12} /></a> },
         { title: english ? 'Environment' : '环境', dataIndex: 'environment_id', render: (value: string) => <EvidenceLink to={resourcePath(projectID, 'environments', { application_id: serviceId, environment_id: value })}>{environmentNames.get(value) ?? (english ? 'Unavailable environment' : '环境不可用')}</EvidenceLink> },
         { title: english ? 'Target' : '运行目标', dataIndex: 'runtime_target_id', render: (value: string) => <EvidenceLink to={resourcePath(projectID, 'runtime-targets', { runtime_target_id: value })}>{targetNames.get(value) ?? (english ? 'Unavailable target' : '运行目标不可用')}</EvidenceLink> }, { title: english ? 'TLS' : 'HTTPS', dataIndex: 'tls_mode', render: (value: string) => enumLabel(value, english) },
         { title: english ? 'Status' : '状态', dataIndex: 'status', render: (value: string) => <Tag color={value === 'ready' ? 'success' : value === 'degraded' ? 'error' : 'processing'}>{enumLabel(value, english)}</Tag> },
         { title: english ? 'Evidence' : '证据', render: (_, row) => <Space size="small">{row.deployment_id ? <EvidenceLink to={resourcePath(projectID, 'deployments', { application_id: serviceId, deployment_id: row.deployment_id })}>{row.deployment_id}</EvidenceLink> : null}<span>{row.failure_code || (row.observed_at ? formatAppDateTime(row.observed_at) : '—')}</span></Space> },
-      ]} /></Card>
+      ]} /></Card>}
 
-      <Card tabIndex={-1} id="workspace-instances" className="control-card" title={english ? 'Runtime instances and resources' : '运行实例与资源'}><Table rowKey="runtime_id" dataSource={instanceRows} pagination={false} scroll={{ x: 1000 }} locale={{ emptyText: <Empty description={english ? 'No verified running instances' : '暂无已验证运行实例'} /> }} columns={[
+      {(view==='instances') && <Card tabIndex={-1} id="workspace-instances" className="control-card" title={english ? 'Runtime instances and resources' : '运行实例与资源'}><Table rowKey="runtime_id" dataSource={instanceRows} pagination={false} scroll={{ x: 1000 }} locale={{ emptyText: <Empty description={english ? 'No verified running instances' : '暂无已验证运行实例'} /> }} columns={[
         { title: english ? 'Instance' : '实例', dataIndex: 'name', render: (value: string, row) => <Link className="alert-name service-instance-link" to={resourcePath(projectID, 'containers', { runtime_target_id: row.runtime_target_id, instance_id: row.runtime_id })}><strong>{value}</strong><small>{row.runtime_id}</small></Link> },
         { title: english ? 'State / health' : '状态 / 健康', render: (_, row) => <Space><Tag color={row.state === 'running' ? 'success' : 'default'}>{enumLabel(row.state, english)}</Tag>{row.health ? <Tag>{enumLabel(row.health, english)}</Tag> : null}</Space> },
         { title: 'CPU', dataIndex: 'cpu', render: (value?: number) => value === undefined ? '—' : `${value.toFixed(1)}%` },
@@ -179,16 +203,16 @@ export function ServiceMonitoringPage() {
         { title: english ? 'Network' : '网络', render: (_, row) => formatMetric(optionalSum(row.network_receive, row.network_transmit), (value) => `${formatBytes(value, locale)}/s`) },
         { title: english ? 'Disk I/O' : '磁盘 I/O', render: (_, row) => formatMetric(optionalSum(row.disk_read, row.disk_write), (value) => `${formatBytes(value, locale)}/s`) },
         { title: english ? 'Observed' : '观测时间', dataIndex: 'observed_at', render: formatAppDateTime },
-      ]} /></Card>
+      ]} /></Card>}
 
-      <Card tabIndex={-1} id="workspace-logs" className="control-card" title={english ? 'Correlated logs' : '关联日志'} extra={<Space><Button onClick={() => void navigate(withQuery('/traces', { project_id: projectID, ...scope, from: data.from, to: data.to, range: 'custom' }))}>{english ? 'Open Traces' : '查看链路追踪'}</Button><Button onClick={() => void navigate(withQuery('/logs', { project_id: projectID, ...scope, from: data.logs.from, to: data.logs.to }))}>{english ? 'Open Logs' : '查看日志'}</Button></Space>}>
+      {(view==='logs') && <Card tabIndex={-1} id="workspace-logs" className="control-card" title={english ? 'Correlated logs' : '关联日志'} extra={<Space><Button onClick={() => void navigate(withQuery('/traces', { project_id: projectID, ...scope, from: data.from, to: data.to, range: 'custom' }))}>{english ? 'Open Traces' : '查看链路追踪'}</Button><Button onClick={() => void navigate(withQuery('/logs', { project_id: projectID, ...scope, from: data.logs.from, to: data.logs.to }))}>{english ? 'Open Logs' : '查看日志'}</Button></Space>}>
         {data.logs.status === 'unavailable' ? <DataSourceNotice compact kind="unavailable" title={english ? 'Log provider unavailable' : '日志数据源不可用'} /> : <Table size="small" rowKey="id" dataSource={data.logs.events} pagination={false} locale={{ emptyText: <Empty description={english ? 'No correlated log events' : '暂无关联日志'} /> }} columns={[
           { title: english ? 'Time' : '时间', dataIndex: 'timestamp', width: 190, render: formatAppDateTime }, { title: english ? 'Level' : '级别', dataIndex: 'level', width: 90, render: (value?: string) => value ? <Tag>{value}</Tag> : '—' },
           { title: english ? 'Instance' : '实例', dataIndex: 'instance_id', width: 180, render: (value: string | undefined, row) => value ? <EvidenceLink to={withQuery('/logs', { project_id: projectID, application_id: serviceId, environment_id: row.environment_id, runtime_target_id: row.runtime_target_id, instance_id: value, deployment_id: row.deployment_id, from: data.logs.from, to: data.logs.to })}>{value}</EvidenceLink> : '—' },
           { title: english ? 'Message' : '消息', dataIndex: 'message', ellipsis: true, render: (value: string, row) => <EvidenceLink to={withQuery('/logs', { project_id: projectID, application_id: serviceId, environment_id: row.environment_id, runtime_target_id: row.runtime_target_id, instance_id: row.instance_id, deployment_id: row.deployment_id, trace_id: row.trace_id, from: data.logs.from, to: data.logs.to })}>{value}</EvidenceLink> },
           { title: english ? 'Trace' : '链路 ID', dataIndex: 'trace_id', width: 150, render: (value?: string) => value ? <EvidenceLink to={withQuery(`/traces/${encodeURIComponent(value)}`, { project_id: projectID, from: data.from, to: data.to })}>{value}</EvidenceLink> : '—' },
         ]} />}
-      </Card>
+      </Card>}
     </> : null}
   </div>
 }

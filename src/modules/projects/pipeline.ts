@@ -82,3 +82,18 @@ export function buildDuration(start?: string, end?: string) {
   return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
     .map(value => String(value).padStart(2,'0')).join(':')
 }
+
+type LogLine = Pick<components['schemas']['BuildLogEntry'], 'stage'|'message'|'created_at'>
+
+export function stageActivity(entries: LogLine[]) {
+  const counts = new Map<string, {count:number;last:string}>()
+  for (const entry of entries) {
+    const add = (key:string) => counts.set(key,{count:(counts.get(key)?.count ?? 0)+1,last:entry.created_at})
+    add(entry.stage)
+    if (entry.stage === 'check') {
+      const match = /^(?:\[([^\]]+)\]|check ([^ ]+)) /.exec(entry.message)
+      if (match) add('check:'+(match[1] ?? match[2]))
+    }
+  }
+  return counts
+}
