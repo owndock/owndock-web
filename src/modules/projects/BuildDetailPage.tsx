@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Card, Descriptions, Empty, Input, Space, Tag, Typography } from 'antd'
+import { Alert, App, Button, Card, Descriptions, Empty, Input, Space, Tag, Typography } from 'antd'
 import { Select } from '../../shared/ui/Select'
 import { ArrowLeft, RefreshCw } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { approveBuild, cancelBuild, readBuildLogs, retryBuild } from './api'
-import { buildDuration, destinationRuns, pipelineStages, stageActivity } from './pipeline'
+import { buildAdvice, buildDuration, destinationRuns, pipelineStages, stageActivity } from './pipeline'
 import { applicationsQuery, buildQuery, deploymentsQuery, environmentsQuery, targetsQuery } from './queries'
 import { useProjectAccess } from './access'
 import { formatReleaseReference } from './releaseReference'
@@ -104,6 +104,8 @@ export function BuildDetailPage() {
   const canOperate = access.canDevelop
   const active = item && ['queued', 'checking_out', 'building', 'pushing'].includes(item.status)
   const pipeline = item?.configuration_snapshot.pipeline
+  const advice = item?.status === 'failed' && buildAdvice(item.failure_category,english)
+  const interrupted = linked.filter(d=>d.status==='failed' || d.status==='canceled').length
   const steps = item ? pipelineStages(item.status, item.failure_category, item.configuration_snapshot.automatic_deployments?.length ?? 0, linked.map(d => d.status), english, item.configuration_snapshot.pipeline?.checks, entries.filter(e => e.stage === 'check').map(e => e.message)) : []
   const buildIndex = steps.length - (item?.configuration_snapshot.automatic_deployments?.length ? 3 : 2)
   const keys = ['system', 'checkout', ...(pipeline?.checks ?? []).map(name => 'check:' + name)]
@@ -122,6 +124,7 @@ export function BuildDetailPage() {
   }
   return <div className="page-stack build-detail"><header className="page-heading"><div><Button type="link" icon={<ArrowLeft size={15} />} onClick={() => void navigate(`/projects/${projectId}/builds${search}`)}>{english ? 'Builds' : '构建'}</Button><p className="page-kicker">{english ? 'Build details' : '构建详情'}</p><Typography.Title>{buildId.slice(0, 16)}</Typography.Title><Typography.Paragraph type="secondary">{english ? 'View build settings, source revision, and logs.' : '查看构建设置、代码版本和日志。'}</Typography.Paragraph></div><Space><Button icon={<RefreshCw size={15} />} loading={build.isFetching || logs.isFetching} onClick={() => void Promise.all([build.refetch(), logs.refetch(), ...(automatic ? [deployments.refetch()] : [])])}>{english ? 'Refresh' : '刷新'}</Button>{canOperate && active && <Button danger loading={cancel.isPending} onClick={() => modal.confirm({ title: english ? 'Cancel this Build?' : '取消此构建？', content: english ? 'The build will stop and clean up.' : '构建会停止并清理现场。', okButtonProps: { danger: true }, onOk: async () => { await cancel.mutateAsync() } })}>{english ? 'Cancel' : '取消'}</Button>}{canOperate && item?.status === 'failed' && <Button type="primary" loading={retry.isPending} onClick={() => modal.confirm({ title: english ? 'Retry this Build?' : '重试此构建？', content: english ? 'A new build will use the same settings and source revision.' : '新构建会使用相同的设置和代码版本。', onOk: () => retry.mutateAsync() })}>{english ? 'Retry' : '重试'}</Button>}</Space></header>
     {item && <Card title={english ? 'Pipeline' : '流水线进度'}>
+      {advice && <Alert type="warning" showIcon title={advice} style={{marginBottom:16}}/>}
       {item.configuration_snapshot.pipeline?.approval && <Space wrap style={{marginBottom:16}}>
         <Tag color={item.approved_by ? 'green' : 'orange'}>{item.approved_by ? (english ? 'Approved' : '已批准') : item.status === 'queued' ? (english ? 'Awaiting approval' : '等待审批') : (english ? 'Not approved' : '未批准')}</Tag>
         <Typography.Text code>{item.revision.ref} · {item.revision.commit_sha.slice(0,12)}</Typography.Text>
@@ -169,6 +172,12 @@ export function BuildDetailPage() {
       extra={<Space><Link to={`/monitoring?project_id=${projectId}&application_id=${item.application_id}&range=1h`}>{english ? 'Traffic and errors' : '请求与错误率'}</Link><Link to={`/monitoring/services/${item.application_id}?project_id=${projectId}&range=1h`}>{english ? 'Service monitoring' : '服务监控'}</Link></Space>}>
       {deployments.isError ? <Typography.Text type="danger">{deployments.error.message}</Typography.Text> :
         <Typography.Text>{english ? 'Deployed' : '部署成功'} {linked.filter(d => d.status === 'succeeded').length}/{rules.length}</Typography.Text>}
+       {deployments.isSuccess && <Space wrap aria-live="polite">
+         {interrupted>0 && <Tag color="error">{english?'Failed or canceled':'失败或取消'} · {interrupted}</Tag>}
+         {rules.length>linked.length && <Tag>{english?'No deployment record yet':'暂无部署记录'} · {rules.length-linked.length}</Tag>}
+         {linked.some(d=>!['failed','canceled','succeeded'].includes(d.status)) &&
+           <Tag color="processing">{english?'In progress':'处理中'} · {linked.length-interrupted-linked.filter(d=>d.status==='succeeded').length}</Tag>}
+       </Space>}
        {rules.map((rule, i) => {
         const d = runs[i]
         const recovery = d && deployments.data?.filter(r => r.operation === 'rollback' && r.source_deployment_id === d.id).at(-1)

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { buildDuration, destinationRuns, historyRows, pipelineStages, stageActivity } from './pipeline'
+import { buildAdvice, buildDuration, destinationRuns, historyRows, pipelineStages, stageActivity } from './pipeline'
 
 it('does not report deployment success until every target succeeds', () => {
   for (const [states, result] of [
@@ -54,4 +54,10 @@ it('keeps parallel check activity and build output separate',()=>{
   expect(activity.get('check:test')).toEqual({count:2,last:'b'})
   expect(activity.get('check')?.count).toBe(3)
   expect(activity.get('build')?.count).toBe(1)
+})
+
+it('distinguishes push permission issues from Git access without guessing unknown errors',()=>{
+  expect(buildAdvice('registry_authentication',false)).toContain('推送权限')
+  expect(buildAdvice('repository_authentication',true)).toContain('Git')
+  expect(buildAdvice('unknown',true)).toBeUndefined()
 })

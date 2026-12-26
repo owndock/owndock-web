@@ -1107,6 +1107,7 @@ test('filters Git builds, distinguishes partial delivery and searches stage logs
   await input.fill('ABCDEF')
   await page.getByText('查看日志', { exact: true }).click()
   await expect(page.getByText('build finished')).toBeVisible()
+  await expect(page.locator('#delivery-runs')).toContainText('暂无部署记录 · 1')
   const follow = page.getByRole('button',{name:'跟随最新日志'})
   await follow.click()
   const output = page.locator('.build-log-output')

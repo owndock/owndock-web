@@ -97,3 +97,20 @@ export function stageActivity(entries: LogLine[]) {
   }
   return counts
 }
+
+export function buildAdvice(reason: Build['failure_category'], english:boolean) {
+  const tips = {
+    repository_authentication:['检查 Git 凭据是否过期，以及是否有仓库读取权限。','Check Git credential expiry and repository read access.'],
+    repository_unreachable:['检查构建节点能否连接 Git 服务器。','Check connectivity from the builder to Git.'],
+    revision_not_found:['确认远端分支或标签仍然存在，再选择提交。','Verify the remote branch or tag before choosing a revision.'],
+    checkout_failed:['查看拉取日志，检查仓库地址和提交。','Check checkout logs, repository URL and revision.'],
+    build_configuration:['确认 Dockerfile 位于构建目录内，检查构建参数。','Check build parameters and the Dockerfile location inside the context.'],
+    build_resource_limit:['查看构建节点的可用内存、磁盘和任务限额。','Review builder memory, disk space and job limits.'],
+    build_network_policy:['检查依赖下载地址是否符合构建网络策略。','Check dependency URLs against the build network policy.'],
+    check_failed:['查看失败的检查日志，修复后再构建。','Review the failed check and fix it before rebuilding.'],
+    build_failed:['定位第一条构建错误，检查基础镜像和 COPY 路径。','Find the first build error and check the base image and COPY paths.'],
+    registry_authentication:['检查镜像仓库凭据和推送权限。','Verify registry credentials and push permission.'],
+    registry_push:['检查镜像地址、仓库连接和可用空间。','Check the image path, registry connectivity and free space.'],
+  }
+  return reason && reason!=='unknown' && reason!=='canceled' ? tips[reason][english?1:0] : undefined
+}
