@@ -83,6 +83,19 @@ export function ServiceMonitoringPage() {
     else pendingFocus.current=id
     setSearch(next,{preventScrollReset:true})
   }
+  const recentByEnvironment = new Map<string, NonNullable<typeof latest>>()
+  for (const deployment of data?.deployments ?? []) {
+    const previous = recentByEnvironment.get(deployment.environment_id)
+    if (!previous || Date.parse(deployment.updated_at) > Date.parse(previous.updated_at))
+      recentByEnvironment.set(deployment.environment_id, deployment)
+  }
+  function chooseEnvironment(value: string) {
+    const next = new URLSearchParams(search)
+    if (value) next.set('environment_id', value)
+    else next.delete('environment_id')
+    next.delete('attention')
+    setSearch(next, { preventScrollReset: true })
+  }
   const setRange = (range: MetricsRange) => {
     const next = new URLSearchParams(search)
     next.set('range', range)
@@ -97,12 +110,7 @@ export function ServiceMonitoringPage() {
     {projectID && <Space wrap className="od-app-actions">
       <Select remote={{ kind: 'environments', project: projectID, application: serviceId }} aria-label={english ? 'Application environment' : '应用环境'} style={{ width: 220 }} value={query.environment_id ?? ''}
         options={[{ value: '', label: english ? 'All environments' : '全部环境' }, ...(data?.environments ?? []).map(e => ({ value: e.id, label: e.name + ' · ' + enumLabel(e.stage, english) }))]}
-        onChange={value => {
-          const next = new URLSearchParams(search)
-          if (value) next.set('environment_id', value)
-          else next.delete('environment_id')
-          setSearch(next)
-        }} />
+        onChange={chooseEnvironment} />
       <Link to={resourcePath(projectID, 'applications', {})}>{english ? 'Applications' : '应用列表'}</Link>
       <Link to={resourcePath(projectID, 'environments', { application_id: serviceId })}>{english ? 'Manage environments' : '管理环境'}</Link>
       <Link to={resourcePath(projectID, 'application-routes', scope)}>{english ? 'Access addresses' : '访问地址'}</Link>
@@ -123,6 +131,7 @@ export function ServiceMonitoringPage() {
     {data ? <>
       <div className="od-workspace-strip">
         <strong>{query.environment_id ? environmentNames.get(query.environment_id) ?? (english ? 'Selected environment' : '所选环境') : (english ? 'All environments' : '全部环境')}</strong>
+        {query.environment_id && <Button size="small" onClick={() => chooseEnvironment('')}>{english ? 'Compare environments' : '对比全部环境'}</Button>}
         <button type="button" onClick={()=>openPanel('instances')}><Boxes size={16}/>{english?'Running':'运行中'} <b>{data.instances.filter(row=>row.state==='running').length} / {data.instances.length}</b></button>
         <button type="button" data-alert={attention.length>0} onClick={()=>openPanel('instances',true)}>{english?'Instances needing review':'待检查实例'} <b>{attention.length}</b></button>
         <button type="button" data-alert={failed.length>0} onClick={()=>openPanel('deploys',true)}>{english?'Failed deployments in view':'当前列表失败部署'} <b>{failed.length}</b></button>
@@ -156,7 +165,26 @@ export function ServiceMonitoringPage() {
           <Icon size={16} aria-hidden /><span>{label}</span>{value!==null && <strong>{value}</strong>}
         </button>)}
       </nav>
-      {overview && <section id="workspace-overview" tabIndex={-1}><div className="od-chart-tools">
+      {overview && <section id="workspace-overview" tabIndex={-1}>
+        {!query.environment_id && data.environments.length > 1 && <section className="od-env-panel">
+          <header><strong>{english ? 'Latest deployment updates by environment' : '各环境最近更新的部署'}</strong></header>
+          <div className="od-env-grid">
+            {data.environments.map(env => {
+              const row = recentByEnvironment.get(env.id)
+              return <button key={env.id} type="button"
+                onClick={() => chooseEnvironment(env.id)}>
+                <span><strong>{env.name}</strong><small>{enumLabel(env.stage, english)}</small></span>
+                {row ? <>
+                  <span><Tag color={deploymentColor(row.status)}>{enumLabel(row.status, english)}</Tag>
+                    <time dateTime={row.updated_at}>{formatAppDateTime(row.updated_at)}</time></span>
+                  <code>{releaseNames.get(row.release_id) ?? (english ? 'Release unavailable' : '版本信息不可用')}</code>
+                </> : <small>{english ? 'No deployment in this view' : '当前范围内暂无部署'}</small>}
+                <b>{english ? 'View environment' : '查看环境'} →</b>
+              </button>
+            })}
+          </div>
+        </section>}
+        <div className="od-chart-tools">
         <Segmented value={chartMode} onChange={setChartMode} options={[
           {value:'traffic',label:english ? 'Requests & latency' : '请求与延迟'},
           {value:'resources',label:english ? 'Resource trends' : '资源趋势'},

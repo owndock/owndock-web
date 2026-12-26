@@ -148,7 +148,10 @@ const serviceOverview = {
   step_seconds: 60,
   application: { id: 'application-1', project_id: project.id, name: 'Payments API', status: 'active', created_at: hermeticNow },
   releases: [{ id: 'release-1', image_digest: release.image_digest, created_at: hermeticNow }],
-  environments: [{ id: 'environment-1', name: 'Production', stage: 'production', status: 'active' }],
+  environments: [
+    { id: 'environment-1', name: 'Production', stage: 'production', status: 'active' },
+    { id: 'environment-2', name: 'Test', stage: 'development', status: 'active' },
+  ],
   runtime_targets: [{ id: runtimeTarget.id, name: runtimeTarget.name, managed_host_id: runtimeTarget.managed_host_id, status: runtimeTarget.status, last_probed_at: hermeticNow }],
   deployments: [{ id: 'deployment-1', release_id: 'release-1', environment_id: 'environment-1', runtime_target_id: runtimeTarget.id, operation: 'deploy', status: 'succeeded', created_at: hermeticNow, updated_at: hermeticNow }],
   endpoints: [{ id: 'endpoint-1', environment_id: 'environment-1', runtime_target_id: runtimeTarget.id, hostname: 'edge.example.test', tls_mode: 'automatic', status: 'ready', deployment_id: 'deployment-1', observed_at: hermeticNow }],

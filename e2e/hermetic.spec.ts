@@ -677,6 +677,19 @@ test('advances preset monitoring windows and keeps custom windows immutable', as
   expect(unexpected).toEqual([])
 })
 
+test('compares environment deployments without losing the time window', async ({page}) => {
+  await installAuthenticatedFixtures(page)
+  await page.goto('/monitoring/services/application-1?project_id=project-1&range=1h')
+  const card = page.locator('.od-env-grid button').filter({hasText:'Production'})
+  await expect(page.locator('.od-env-grid button').last()).toContainText('当前范围内暂无部署')
+  await expect(card).toContainText('payments/api')
+  await card.click()
+  await expect(page).toHaveURL(/environment_id=environment-1/)
+  await page.getByRole('button', {name:'对比全部环境'}).click()
+  await expect(page).not.toHaveURL(/environment_id=/)
+  await expect(page).toHaveURL(/range=1h/)
+})
+
 test('preserves exact service evidence across delivery, logs, containers, and Trace navigation', async ({ page }) => {
   const requests: URLSearchParams[] = []
   const diagnostics = capturePageDiagnostics(page)
@@ -1314,6 +1327,14 @@ test('uses a single login and displays recent build outcomes for the selected pr
   await expect(stats).toContainText('50%')
   await expect(stats).toContainText('00:00:10')
   await expect(page.locator('.delivery-recent a').first()).toHaveAttribute('href', '/projects/project-1/builds/b')
+  await expect(page.locator('.od-run-trend a').last()).toHaveAttribute('href', '/projects/project-1/builds/b')
+  await page.locator('.od-build-filter button').filter({hasText:'失败'}).click()
+  const links = page.locator('.delivery-recent a')
+  await expect(links).toHaveCount(1)
+  await expect(links).toHaveAttribute('href', '/projects/project-1/builds/a')
+  await page.locator('.od-build-filter input').fill('BBBBBBBB')
+  await page.getByText('没有匹配的构建，重置筛选').click()
+  await expect(links).toHaveCount(3)
   await expect(page.getByText('切换到 CI/CD 演示')).toHaveCount(0)
   expect(new Set(requests)).toEqual(new Set(['/api/v1/projects/project-1/builds']))
 })

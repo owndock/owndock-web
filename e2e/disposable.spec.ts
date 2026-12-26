@@ -480,7 +480,14 @@ test('fresh installation covers bootstrap, core resources, session revocation, a
   expect([403, 404]).toContain(revokedProjectAccess.status())
 
   ownerSession = false
-  await replaceBrowserLogin(page, viewerEmail, viewerPassword)
+  // The URL changes before the dashboard finishes its authenticated reads.
+  // Do not revoke the viewer token while those requests are still in flight.
+  await Promise.all([
+    ...['alerts', 'overview', 'monitoring/query'].map(path =>
+      page.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/' + path
+        && response.request().method() === 'GET' && response.ok())),
+    replaceBrowserLogin(page, viewerEmail, viewerPassword),
+  ])
   const viewerRevokedSession = await currentToken(page)
   const viewerLogout = await request.post('/api/v1/auth/logout', { headers: { Authorization: `Bearer ${viewerRevokedSession}` } })
   expect(viewerLogout.status()).toBe(204)

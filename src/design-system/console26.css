@@ -1,0 +1,27 @@
+.od-app-actions a {background:var(--surface);border:1px solid var(--line)}
+.od-env-panel {margin:16px 0}
+.od-env-panel header,.od-env-grid span,.od-run-trend,.od-build-filter {
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px
+}
+.od-env-panel header,.od-env-grid span {justify-content:space-between}
+.od-env-grid {
+  display:grid;gap:12px;margin-top:10px;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))
+}
+.od-env-grid button {
+  display:flex;flex-direction:column;gap:10px;min-width:0;overflow-wrap:anywhere;
+  color:inherit;font:inherit;text-align:start;background:var(--surface);
+  padding:16px;border-radius:12px;border:1px solid var(--line)
+}
+.od-env-grid button:enabled {cursor:pointer}
+.od-env-grid button:enabled:is(:hover,:focus-visible),.od-app-actions a:focus-visible {
+  border-color:var(--accent);background:var(--accent-bg)
+}
+.od-env-grid b {color:var(--accent);font-size:13px;margin-top:auto}
+.od-env-grid :is(small,time),.od-run-trend small {color:var(--muted);font-size:13px}
+.od-run-trend,.od-build-filter {margin-top:16px}
+.od-build-filter .ant-input-affix-wrapper {flex:1 1 320px;max-width:420px;margin-inline-start:auto}
+@media(max-width:680px){
+  .od-build-filter .ant-input-affix-wrapper {max-width:none}
+  .od-build-filter .ant-btn {flex:1;padding-inline:8px}
+}
