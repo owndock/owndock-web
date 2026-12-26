@@ -84,6 +84,7 @@ export function ProjectContainers({ projectId }: { projectId: string }) {
   const [cursor, setCursor] = useState('')
   const [history, setHistory] = useState<string[]>([])
   const [filter,setFilter] = useState('')
+  const [order,setOrder] = useState('default')
   const [issuesOnly,setIssuesOnly] = useState(false)
   const needsReview = (row: RuntimeInventoryState) => row.presence==='present' &&
     (row.container?.health==='unhealthy' || row.container?.oom_killed ||
@@ -105,9 +106,18 @@ export function ProjectContainers({ projectId }: { projectId: string }) {
   const combined: ResourceQuery = { isPending: query.isPending || targets.isPending, isError: query.isError || targets.isError, error: query.error ?? targets.error, refetch: async () => { await Promise.all([query.refetch(), targets.refetch()]) } }
   const pageRows = selectedInstanceId ? (query.data?.items ?? []).filter((item) => item.runtime_id === selectedInstanceId) : (query.data?.items ?? [])
   const term = filter.trim().toLowerCase()
-  const matches = term ? pageRows.filter(row =>
-    [row.name, row.runtime_id, row.container?.image_digest, row.container?.image_reference, row.runtime_target_name].some(value => value?.toLowerCase().includes(term))) : pageRows
-  const containerRows = issuesOnly ? matches.filter(needsReview) : matches
+  const appNames = new Map(applications.data?.map(app => [app.id, app.name]))
+  const targetNames = new Map(targets.data?.map(target => [target.id, target.name]))
+  const matches = term ? pageRows.filter(row => {
+    const app = byDeployment.get(row.deployment_id ?? '')?.application_id
+    return [row.name, row.runtime_id, row.container?.image_digest, row.container?.image_reference,
+      row.runtime_target_name ?? targetNames.get(row.runtime_target_id), app && appNames.get(app)]
+      .some(value => value?.toLowerCase().includes(term))
+  }) : pageRows
+  const containerRows = issuesOnly ? matches.filter(needsReview) : matches.slice()
+  if (order === 'issues') containerRows.sort((a,b) => Number(Boolean(needsReview(b))) - Number(Boolean(needsReview(a))))
+  if (order === 'name') containerRows.sort((a,b) => a.name.localeCompare(b.name))
+  if (order === 'recent') containerRows.sort((a,b) => Date.parse(b.observed_at) - Date.parse(a.observed_at))
   const actions = <Space wrap>{access.canMaintain && <ResourceControl project={projectId} targets={targets.data ?? []} english={english} />}<Select remote={{ kind: 'targets', project: projectId }} allowClear value={runtimeTargetId || undefined} onChange={(value) => selectTarget(value ?? '')} placeholder={english ? 'All runtime targets' : '全部运行目标'} style={{ minWidth: 220 }} options={(targets.data ?? []).map((item) => ({ value: item.id, label: item.name }))} />{selectedInstanceId ? <Tag closable onClose={() => setSearchParam(search, setSearch, 'instance_id', '')}>{english ? 'Instance' : '实例'} · {selectedInstanceId}</Tag> : null}<Select allowClear value={state || undefined} onChange={(value) => selectState(value ?? '')} placeholder={english ? 'All states' : '全部状态'} style={{ minWidth: 140 }} options={['created', 'running', 'paused', 'restarting', 'removing', 'exited', 'dead'].map((value) => ({ value, label: enumLabel(value, english) }))} /><Select allowClear value={health || undefined} onChange={(value) => selectHealth(value ?? '')} placeholder={english ? 'All health states' : '全部健康状态'} style={{ minWidth: 160 }} options={['healthy', 'unhealthy', 'starting', 'none'].map((value) => ({ value, label: value === 'none' ? (english ? 'No health check' : '未配置健康检查') : enumLabel(value, english) }))} /><Checkbox checked={includeAbsent} onChange={(event) => selectAbsent(event.target.checked)}>{english ? 'Include recently absent' : '包含近期已消失容器'}</Checkbox></Space>
   const summary = query.data?.summary
   return <ResourceLayout titleKey="nav.containerHealth" description="View container state, health, and runtime target." zhDescription="查看容器状态、健康情况和所属运行目标。" query={combined} actions={actions}>
@@ -126,14 +136,20 @@ export function ProjectContainers({ projectId }: { projectId: string }) {
         <Button aria-pressed={health==='unhealthy'} onClick={() => quick('','unhealthy')}>{english ? 'Unhealthy' : '不健康'}</Button>
         <Button aria-pressed={state==='exited'} onClick={() => quick('exited','')}>{english ? 'Exited' : '已退出'}</Button>
       </Space>
-      <Input.Search allowClear style={{maxWidth:280}} placeholder={english ? 'Filter this page by name, ID or image' : '筛选本页名称、ID 或镜像'} value={filter} onChange={e=>setFilter(e.target.value)} />
+      <Input.Search allowClear style={{maxWidth:280}} placeholder={english ? 'Name, ID, image, app or target' : '本页名称、ID、镜像、应用或运行目标'} value={filter} onChange={e=>setFilter(e.target.value)} />
       <Checkbox checked={live} onChange={event=>setLive(event.target.checked)}>{english ? 'Refresh every 30s' : '每 30 秒刷新'}</Checkbox>
     </div>
     <div className="od-filter-summary">
       <Checkbox checked={issuesOnly} onChange={e=>setIssuesOnly(e.target.checked)}>{english?'Needs attention on this page':'仅看本页异常'} · {matches.filter(needsReview).length}</Checkbox>
+      <Select<string> aria-label={english ? 'Sort this page' : '本页排序'} value={order} onChange={setOrder} options={[
+        {value:'default',label:english?'Default order':'默认排序'},
+        {value:'issues',label:english?'Issues first':'异常优先'},
+        {value:'name',label:english?'Name A–Z':'按名称排序'},
+        {value:'recent',label:english?'Recently observed':'最近观测优先'},
+      ]}/>
       <span role="status">{english?'Showing':'本页显示'} {containerRows.length} / {pageRows.length}</span>
-      {Boolean(filter||issuesOnly||state||health||includeAbsent||selectedInstanceId||runtimeTargetId) && <Button size="small" onClick={()=>{
-        setFilter('');setIssuesOnly(false);setIncludeAbsent(false);quick('','');selectTarget('')
+      {Boolean(order!=='default'||filter||issuesOnly||state||health||includeAbsent||selectedInstanceId||runtimeTargetId) && <Button size="small" onClick={()=>{
+        setOrder('default');setFilter('');setIssuesOnly(false);setIncludeAbsent(false);quick('','');selectTarget('')
       }}>{english?'Reset filters':'重置筛选'}</Button>}
     </div>
     {query.isPending ? <Spin /> : !containerRows.length ? <Empty description={selectedInstanceId && query.data?.next_cursor
@@ -162,6 +178,12 @@ export function ProjectContainers({ projectId }: { projectId: string }) {
           : item.container?.state === 'exited' ? actionButton(item, 'start', english ? 'Start' : '启动') : '—')}
           </Space>
         </div>
+        {needsReview(item) && <div className="od-container-hint">
+          {item.container?.oom_killed ? (english ? 'Out of memory. Review memory usage and the container limit.' : '内存不足导致进程被终止，请检查内存趋势和容器限额。')
+            : item.container?.state === 'restarting' ? (english ? 'Restarting. Check startup logs and dependencies.' : '容器正在重启，请检查启动日志和依赖服务。')
+            : item.container?.state === 'exited' || item.container?.state === 'dead' ? (english ? 'Stopped. Check the last logs before restarting.' : '容器已停止，建议先查看退出前的日志。')
+            : (english ? 'Health check failed. Review logs and the configured probe.' : '健康检查未通过，请查看日志和探针配置。')}
+        </div>}
         {trend===trendKey && item.presence==='present' && <Suspense fallback={<Spin />}>
           <ContainerTrends project={projectId} target={item.runtime_target_id} instance={item.runtime_id} live={live} english={english}/>
         </Suspense>}

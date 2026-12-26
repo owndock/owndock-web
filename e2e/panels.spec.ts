@@ -272,6 +272,9 @@ test('global search uses a server type filter and opens a menu via keyboard',asy
   const dialog = page.getByRole('dialog',{name:'搜索资源'})
   const field = dialog.locator('#global-resource-search')
   await dialog.locator('.od-search-filters').getByText('应用',{exact:true}).click()
+  const colors = await dialog.locator('.od-search-filters button').evaluateAll(buttons =>
+    buttons.map(button => [button.getAttribute('aria-pressed'),getComputedStyle(button).backgroundColor]))
+  expect(colors.find(([pressed])=>pressed==='true')?.[1]).not.toBe(colors.find(([pressed])=>pressed==='false')?.[1])
   const pending = page.waitForRequest(req=>req.url().includes('/api/v1/search?'))
   await field.fill('Payments')
   expect(new URL((await pending).url()).searchParams.get('types')).toBe('application')
@@ -283,6 +286,44 @@ test('global search uses a server type filter and opens a menu via keyboard',asy
   await expect(dialog.locator('[data-active=true]')).toContainText('诊断工具')
   await field.press('Enter')
   await expect(page).toHaveURL(/\/ops-tools$/)
+})
+
+test('keyboard opens an app workspace and keeps the instance scope in logs',async ({page})=>{
+  await installAuthenticatedFixtures(page)
+  await page.setViewportSize({width:390,height:850})
+  await page.goto('/overview')
+  await expect(page.getByRole('button',{name:'搜索',exact:true})).toBeVisible()
+  await page.keyboard.press('Control+K')
+  const dialog=page.getByRole('dialog',{name:'搜索资源'})
+  await dialog.locator('.od-search-filters').getByText('应用',{exact:true}).click()
+  const field=dialog.locator('#global-resource-search')
+  await field.fill('Payments')
+  await expect(dialog.getByRole('button',{name:'工作台 · Payments API'})).toBeVisible()
+  await field.press('ArrowDown')
+  await field.press('Shift+Enter')
+  await expect(page).toHaveURL(/monitoring\/services\/application-1\?project_id=project-1/)
+  await page.getByText('资源趋势',{exact:true}).click()
+  const cpu=page.locator('.od-hotspots article').filter({hasText:'CPU'})
+  await expect(cpu).toContainText('24.5%')
+  await expect(cpu.getByText('实例日志')).toHaveAttribute('href',/instance_id=instance-1.*from=.*to=/)
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
+test('container sorting is local and reversible',async ({page})=>{
+  await installAuthenticatedFixtures(page)
+  await page.route('**/projects/project-1/runtime-inventory?*',route=>route.fulfill({json:{items:['healthy','unhealthy'].map((health,index)=>({
+    runtime_id:'id-'+index,name:'worker-'+index,runtime_target_id:'target-1',presence:'present',ports:[],
+    container:{state:'running',health},observed_at:'2026-10-02T08:00:00Z',
+  }))}}))
+  await page.goto(project+'containers')
+  const first=page.locator('.od-container-row').first()
+  await expect(first).toContainText('worker-0')
+  await page.locator('.od-filter-summary .ant-select').click()
+  await page.getByText('异常优先',{exact:true}).click()
+  await expect(first).toContainText('worker-1')
+  await expect(page.locator('.od-container-hint')).toContainText('健康检查未通过')
+  await page.getByRole('button',{name:'重置筛选'}).click()
+  await expect(first).toContainText('worker-0')
 })
 
 test('container actions, on-demand metrics and scoped workspace fit a phone',async ({page})=>{
@@ -304,7 +345,7 @@ test('container actions, on-demand metrics and scoped workspace fit a phone',asy
   await page.getByText('仅看本页异常',{exact:false}).click()
   await expect(page.locator('.od-filter-summary')).toContainText('1 / 1')
   await page.getByRole('button',{name:'重置筛选'}).click()
-  await expect(page.locator('.od-filter-summary input')).not.toBeChecked()
+  await expect(page.locator('.od-filter-summary').getByRole('checkbox')).not.toBeChecked()
   await page.locator('.od-containers summary').click()
   await expect(page.locator('.od-container-meta')).toContainText('instance-1')
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)

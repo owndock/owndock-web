@@ -1,0 +1,36 @@
+/* Keep investigation controls close to the resource they act on. */
+.od-hotspots:not(:empty) {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));
+  gap:12px;margin-block:14px;
+}
+.od-hotspots article {
+  background:var(--surface);padding:16px;border-radius:12px;border:1px solid var(--line);
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;
+}
+.od-hotspots article strong {font-size:18px;font-variant-numeric:tabular-nums}
+.od-hotspots small,.od-search-count {color:var(--muted);font-size:13px}
+.od-hotspots a {overflow-wrap:anywhere}
+.od-hotspots a:last-child {justify-self:end}
+.od-filter-summary .ant-select {min-width:150px}
+.od-container-hint {
+  margin-top:12px;padding:10px 12px;border-radius:8px;line-height:1.6;
+  background:color-mix(in srgb,var(--danger) 6%,var(--surface));font-size:13px;
+}
+.od-search-line,.od-search-count {display:flex;align-items:center;gap:8px}
+.od-search-line {border-radius:9px;padding-inline-end:6px}
+.od-search-line .global-search-result {flex:1;min-width:0}
+.od-search-line[data-active=true],.od-search-line:focus-within {
+  background:var(--accent-bg);box-shadow:inset 3px 0 var(--accent);
+}
+.od-search-count {margin-top:12px;flex-wrap:wrap}
+.od-search-count small {margin-inline-start:auto}
+.od-search-line .global-search-result-copy small {overflow-wrap:anywhere}
+.od-search-line .ant-btn {flex:none}
+@media(max-width:680px) {
+  .od-filter-summary .ant-select {flex:1 1 150px}
+  .od-search-filters button {flex:1 1 21%;padding:7px 4px;min-height:36px;overflow-wrap:anywhere}
+  .od-search-line .global-search-result {padding-inline:4px}
+  .od-search-count small {width:100%}
+  .od-search-line .global-search-result-icon {display:none}
+  .od-hotspots article {padding:12px}
+}

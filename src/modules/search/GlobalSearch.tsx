@@ -93,16 +93,22 @@ export function GlobalSearch({scope, menus, recent}: {scope:string; menus:MenuEn
       key: item.type + ':' + item.id, icon: resourceIcons[item.type], label: item.name,
       group: typeLabels[item.type], detail: item.type === 'project' ? '' : item.project_name,
       status: item.status ? enumLabel(item.status, english) : '',
+      workspace: item.type === 'application' && item.project_id
+        ? '/monitoring/services/' + encodeURIComponent(item.id) + '?' + new URLSearchParams({project_id:item.project_id}).toString()
+        : undefined,
       run: () => void navigate(searchResultPath(item)),
     })),
     ...menuMatches.map(item => ({
       key: 'menu:' + item.key, icon: item.icon, label: item.label, group: english ? 'Menu' : '菜单',
-      detail: '', status: '', run: item.onClick,
+      detail: '', status: '', workspace: undefined, run: item.onClick,
     })),
   ]
-  const choose = (index: number) => {
+  const choose = (index: number, workspace = false) => {
     const row = rows[index]
-    if (row) { close(); row.run() }
+    if (!row) return
+    close()
+    if (workspace && row.workspace) void navigate(row.workspace)
+    else row.run()
   }
   const loading = kind !== 'menu' && Array.from(term).length >= 2 && (!ready || search.isPending)
   const filters: Record<Kind,string> = {all: english ? 'All' : '全部', menu: english ? 'Menus' : '菜单', ...typeLabels}
@@ -131,12 +137,12 @@ export function GlobalSearch({scope, menus, recent}: {scope:string; menus:MenuEn
         onChange={(event) => { setActive(-1); setValue(event.target.value) }}
         onKeyDown={event => {
           if (event.nativeEvent.isComposing || !rows.length || loading) return
-          if (event.key === 'Enter') { event.preventDefault(); choose(Math.max(0, active)); return }
+          if (event.key === 'Enter') { event.preventDefault(); choose(Math.max(0, active),event.shiftKey); return }
           if (!['ArrowUp','ArrowDown'].includes(event.key)) return
           event.preventDefault()
           const next = event.key === 'ArrowDown' ? (active+1)%rows.length : (active<=0 ? rows.length-1 : active-1)
           setActive(next)
-          results.current?.querySelectorAll('button')[next]?.scrollIntoView({block:'nearest'})
+          results.current?.querySelectorAll('.global-search-result')[next]?.scrollIntoView({block:'nearest'})
         }}
         placeholder={t('search.placeholder')}
         allowClear
@@ -148,20 +154,28 @@ export function GlobalSearch({scope, menus, recent}: {scope:string; menus:MenuEn
             document.getElementById('global-resource-search')?.focus()
           }}>{filters[key]}</button>)}
       </div>
+      {ready && !loading && !search.isError && <div className="od-search-count" role="status">
+        <span>{english ? 'Resources' : '资源'} · {matches.length}{search.data?.truncated ? '+' : ''}</span>
+        {menuMatches.length > 0 && <span>{english ? 'Menus' : '菜单'} · {menuMatches.length}</span>}
+        {matches.some(item => item.type === 'application') && <small>{english ? 'Shift + Enter opens the app workspace' : '选中应用后按 Shift + Enter 打开工作台'}</small>}
+      </div>}
       <div className="global-search-results" ref={results} aria-live="polite">
         {!term && menuMatches.length>0 && <small>{kind === 'all' && recent.length ? (english ? 'Shortcuts' : '常用入口') : (english ? 'Go to' : '快速访问')}</small>}
-        {ready && search.isError && <Alert type="error" showIcon title={search.error.message} />}
+        {ready && search.isError && <Alert type="error" showIcon title={search.error.message} action={<Button size="small" onClick={() => void search.refetch()}>{english ? 'Retry' : '重试'}</Button>} />}
         {loading ? <div className="global-search-loading"><Spin /></div> : <>
           {!rows.length && !(ready && search.isError) && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
             description={kind !== 'menu' && !ready ? t('search.minimum') : t('search.empty')} />}
-          {rows.map((row,index) => <button key={row.key} type="button" className="global-search-result"
-            data-active={index === active} onClick={() => choose(index)}>
+          {rows.map((row,index) => <div key={row.key} className="od-search-line" data-active={index===active}><button type="button" className="global-search-result"
+            onClick={() => choose(index)}>
             <span className="global-search-result-icon">{row.icon}</span>
             <span className="global-search-result-copy">
               <Space wrap size="small"><strong>{row.label}</strong><Tag>{row.group}</Tag>{row.status && <Tag>{row.status}</Tag>}</Space>
               {row.detail && <small>{t('search.project')} · {row.detail}</small>}
             </span>
-          </button>)}
+          </button>
+            {row.workspace && <Button size="small" aria-label={(english ? 'Workspace' : '工作台')+' · '+row.label}
+              onClick={()=>choose(index,true)}>{english ? 'Workspace' : '工作台'} ↗</Button>}
+          </div>)}
           {ready && search.data?.truncated && <Typography.Text type="secondary">{t('search.truncated')}</Typography.Text>}
         </>}
       </div>

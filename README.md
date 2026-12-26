@@ -11,7 +11,7 @@ The browser console for OwnDock. Follow a Git commit from build to deployment, i
 
 ![Operations overview and service topology](docs/assets/overview.png)
 
-**UI 2.6** compares deployment updates across environments. Open a recent build from the timeline or filter loaded builds by status, branch, tag or commit.
+**UI 2.7** opens an application workspace from search with Shift + Enter. Compare CPU and memory usage, inspect instance logs, or sort containers on the current page by health.
 
 *All screenshots show the actual console with synthetic data.*
 

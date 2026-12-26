@@ -71,6 +71,9 @@ export function ServiceMonitoringPage() {
     if (target && target.getBoundingClientRect().top > window.innerHeight - 100) target.scrollIntoView({block:'start'})
   }, [view, data])
   const failed = data?.deployments.filter(row => row.status === 'failed') ?? []
+  const busiest = (field: 'cpu'|'memory') => instanceRows
+    .filter(row => row[field] !== undefined && row.state === 'running')
+    .sort((a,b) => (b[field] ?? 0) - (a[field] ?? 0))[0]
   const attention = instanceRows.filter(row => row.state!=='running' || row.health==='unhealthy')
   const narrowed = search.get('attention')==='1'
   function openPanel(id:string, issues=false) {
@@ -184,6 +187,18 @@ export function ServiceMonitoringPage() {
             })}
           </div>
         </section>}
+        {chartMode === 'resources' && <div className="od-hotspots">
+          {(['cpu','memory'] as const).map(field => {
+            const row = busiest(field)
+            if (!row) return null
+            return <article key={field}>
+              <small>{field === 'cpu' ? (english ? 'Highest CPU' : 'CPU 占用最高') : (english ? 'Highest memory' : '内存用量最高')} · {english ? 'Latest samples' : '最近采样'}</small>
+              <strong>{field === 'cpu' ? formatMetric(row.cpu, n=>n.toFixed(1)+'%') : formatMetric(row.memory, n=>formatBytes(n,locale))}</strong>
+              <Link to={resourcePath(projectID,'containers',{runtime_target_id:row.runtime_target_id,instance_id:row.runtime_id})}>{row.name} ↗</Link>
+              <Link to={withQuery('/logs',{project_id:projectID,...scope,instance_id:row.runtime_id,from:data.from,to:data.to})}>{english?'Instance logs':'实例日志'}</Link>
+            </article>
+          })}
+        </div>}
         <div className="od-chart-tools">
         <Segmented value={chartMode} onChange={setChartMode} options={[
           {value:'traffic',label:english ? 'Requests & latency' : '请求与延迟'},
