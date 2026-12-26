@@ -60,6 +60,9 @@ export function DisasterRecovery({info,english,stale}:{info:Status;english:boole
         const latest = Math.max(0,...synced.filter(w=>w.source===name).map(w=>w.end))
         return <div key={name}><strong>{name}</strong> · {english?'Last offsite recovery point':'最近异地恢复点'} · {stale?'—':latest?date(latest):(english?'Awaiting first sync':'等待首次同步')}</div>
       })}
+      {!stale && (info.probes['Scheduled backup'] ?? 0) > 0 && <Alert type="warning"
+        title={english?'Scheduled backup needs attention':'定时备份异常'}
+        description={english?'Check the task history and free memory. The verified badge refers to the last usable copy.':'请查看任务记录和可用内存。“已校验”表示上一次可用的异地副本。'} />}
       {info.jobs[0]?.state === 'interrupted' && <Alert type="warning" title={english ? 'Task interrupted. Verify the result before retrying.' : '任务已中断，请核对执行结果后再重试。'} />}
       {info.jobs[0]?.state.startsWith('blocked_') && <Alert type="warning" title={admissionLabels(english)[info.jobs[0].state]} />}
       <Typography.Text>{english?'Before changing the control host, confirm the original database can no longer accept writes.':'切换控制主机前，请先确认原主库已停止写入。'}</Typography.Text>

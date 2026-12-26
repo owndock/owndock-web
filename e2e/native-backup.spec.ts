@@ -95,7 +95,7 @@ test('recovery center distinguishes stale capacity and pending offsite data', as
   const now=Math.floor(Date.parse(hermeticNow)/1000)
   const item={source:'orders',engine:'postgres',start:now-600,end:now-300,expires:now+86400}
   await page.route('**/api/v1/ops-center',route=>route.fulfill({json:{
-    updated:now,probes:{'Memory reserve':3,'Offsite backup':0},disks:{},
+    updated:now,probes:{'Memory reserve':3,'Offsite backup':0,'Scheduled backup':3},disks:{},
     next_backup:now,capacity:{node:{updated:now,online:true,memory_bytes:300*1024**2,disk_bytes:8*1024**3,cpu_milli:500}},
     jobs:[{action:'backup',started:now,state:'blocked_low_memory',size:0}],
     databases:{orders:{engine:'postgres',continuous:true}},
@@ -103,6 +103,7 @@ test('recovery center distinguishes stale capacity and pending offsite data', as
   }}))
   await page.goto('/ops-center')
   await expect(page.getByText('容量紧张')).toBeVisible()
+  await expect(page.getByText('定时备份异常')).toBeVisible()
   await expect(page.getByText('内存不足，未执行').first()).toBeVisible()
   await expect(page.getByText(/归档已同步.*1 \/ 2/)).toBeVisible()
   await page.setViewportSize({width:390,height:844})
